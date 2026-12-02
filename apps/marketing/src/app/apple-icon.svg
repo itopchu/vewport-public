@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="180" height="180">
+  <!-- iOS home-screen icon. Full-bleed fill (iOS rounds the corners
+       itself), so we leave the tile square. Aperture V scaled x3.75. -->
+  <defs>
+    <linearGradient id="vw-tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b74f5"/>
+      <stop offset="1" stop-color="#1c4bb4"/>
+    </linearGradient>
+  </defs>
+  <rect width="180" height="180" fill="url(#vw-tile)"/>
+  <path d="M52.5 63.75 90 123.75 127.5 63.75" fill="none" stroke="#ffffff" stroke-width="24.75" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,778 @@
+# ============================================================
+# Vewport — PRODUCTION stack
+#
+# Self-contained: db, cache, object store, api, web, player.
+# Env is sourced from `.env` (same keys as .env.example).
+#
+# Build everything:
+#   docker compose -f docker-compose.prod.yml build
+#
+# Run:
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# NOTE: Client-side URLs (NEXT_PUBLIC_API_URL / VITE_*) are baked in at
+# build time — rebuild the affected image if you change them.
+# ============================================================
+version: '3.8'
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      POSTGRES_DB: ${DB_NAME:-vewport}
+      POSTGRES_USER: ${DB_USER:-vewport}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-vewport}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    command:
+      - sh
+      - -c
+      - >-
+        if [ -n "$${REDIS_PASSWORD:-}" ]; then
+          exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD";
+        else
+          exec redis-server --appendonly yes;
+        fi
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "if [ -n \"$${REDIS_PASSWORD:-}\" ]; then export REDISCLI_AUTH=\"$$REDIS_PASSWORD\"; fi; redis-cli --no-auth-warning ping | grep -qx PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  storage:
+    image: vewport/storage:${IMAGE_TAG:-latest}
+    # Mini drains filer/volume work after S3 closes; the default10s can SIGKILL it.
+    stop_grace_period: 45s
+    build:
+      context: .
+      dockerfile: docker/storage.Dockerfile
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      STORAGE_BUNDLE_ACCEPT_LAYOUT: ${STORAGE_BUNDLE_ACCEPT_LAYOUT:-}
+      AWS_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY:?STORAGE_ACCESS_KEY is required}
+      AWS_SECRET_ACCESS_KEY: ${STORAGE_SECRET_KEY:?STORAGE_SECRET_KEY is required}
+      S3_BUCKET: ${STORAGE_BUCKET:-vewport}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      STORAGE_VOLUME_SIZE_MB: ${STORAGE_VOLUME_SIZE_MB:-1024}
+      STORAGE_VOLUME_MAX: ${STORAGE_VOLUME_MAX:-64}
+    volumes:
+      - storage_data:/data
+    networks: [storage-private]
+    mem_limit: ${STORAGE_MEMORY_LIMIT:-768m}
+    cpus: ${STORAGE_CPU_LIMIT:-1.0}
+    pids_limit: 256
+    read_only: true
+    tmpfs:
+      - /tmp:rw,size=64m
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/vewport-storage-health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  api:
+    networks: [default, storage-private]
+    image: vewport/api:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      # Explicit software ownership/profile; a host .env is not container env.
+      SOFTWARE_PURCHASE_STATUS_ENABLED: ${SOFTWARE_PURCHASE_STATUS_ENABLED:-false}
+      SOFTWARE_PURCHASE_PROOF: ${SOFTWARE_PURCHASE_PROOF:-}
+      SOFTWARE_PURCHASE_PUBLIC_KEYS: ${SOFTWARE_PURCHASE_PUBLIC_KEYS:-{}}
+      SOFTWARE_PURCHASE_PROOF_MAX_BYTES: ${SOFTWARE_PURCHASE_PROOF_MAX_BYTES:-8192}
+      SOFTWARE_SELF_DEPLOYED_ENABLED: ${SOFTWARE_SELF_DEPLOYED_ENABLED:-false}
+      SOFTWARE_SELF_DEPLOYED_STORAGE_MB: ${SOFTWARE_SELF_DEPLOYED_STORAGE_MB:-100}
+      BILLING_DUNNING_RECONCILIATION_ENABLED: ${BILLING_DUNNING_RECONCILIATION_ENABLED:-false}
+      BILLING_DUNNING_READ_TIMEOUT_MS: ${BILLING_DUNNING_READ_TIMEOUT_MS:-5000}
+      BILLING_DUNNING_MAX_PROVIDER_READS: ${BILLING_DUNNING_MAX_PROVIDER_READS:-4}
+      BILLING_NOTICE_INTENTS_ENABLED: ${BILLING_NOTICE_INTENTS_ENABLED:-false}
+      BILLING_NOTICE_INTERVAL_MS: ${BILLING_NOTICE_INTERVAL_MS:-5000}
+      BILLING_NOTICE_BATCH_SIZE: ${BILLING_NOTICE_BATCH_SIZE:-10}
+      BILLING_NOTICE_MAX_RECIPIENTS: ${BILLING_NOTICE_MAX_RECIPIENTS:-25}
+      BILLING_NOTICE_MAX_ROWS_PER_ORG: ${BILLING_NOTICE_MAX_ROWS_PER_ORG:-1000}
+      BILLING_NOTICE_MAX_ATTEMPTS: ${BILLING_NOTICE_MAX_ATTEMPTS:-5}
+      BILLING_NOTICE_IO_TIMEOUT_MS: ${BILLING_NOTICE_IO_TIMEOUT_MS:-5000}
+      BILLING_NOTICE_RETRY_BASE_MS: ${BILLING_NOTICE_RETRY_BASE_MS:-1000}
+      BILLING_NOTICE_RETRY_MAX_MS: ${BILLING_NOTICE_RETRY_MAX_MS:-60000}
+      AGENT_OPERATION_TTL_SECONDS: ${AGENT_OPERATION_TTL_SECONDS:-86400}
+      AGENT_OPERATION_RETENTION_SECONDS: ${AGENT_OPERATION_RETENTION_SECONDS:-604800}
+      AGENT_OPERATION_MAX_ACTIVE: ${AGENT_OPERATION_MAX_ACTIVE:-20}
+      AGENT_OPERATION_MAX_RETAINED: ${AGENT_OPERATION_MAX_RETAINED:-1000}
+      AGENT_OPERATION_SWEEP_INTERVAL_MS: ${AGENT_OPERATION_SWEEP_INTERVAL_MS:-60000}
+      AGENT_OPERATION_SWEEP_BATCH_SIZE: ${AGENT_OPERATION_SWEEP_BATCH_SIZE:-100}
+      AGENT_PUBLICATION_MAX_REFERENCES: ${AGENT_PUBLICATION_MAX_REFERENCES:-256}
+      AGENT_DESIGN_DRAFT_MAX_BYTES: ${AGENT_DESIGN_DRAFT_MAX_BYTES:-262144}
+      AGENT_MEDIA_MAX_DOWNLOAD_BYTES: ${AGENT_MEDIA_MAX_DOWNLOAD_BYTES:-10485760}
+      AGENT_MEDIA_MAX_STORED_BYTES: ${AGENT_MEDIA_MAX_STORED_BYTES:-26214400}
+      AGENT_MEDIA_MAX_PIXELS: ${AGENT_MEDIA_MAX_PIXELS:-16777216}
+      AGENT_MEDIA_MAX_DIMENSION: ${AGENT_MEDIA_MAX_DIMENSION:-7680}
+      AGENT_MEDIA_DOWNLOAD_TIMEOUT_MS: ${AGENT_MEDIA_DOWNLOAD_TIMEOUT_MS:-30000}
+      AGENT_MEDIA_PROCESS_TIMEOUT_SECONDS: ${AGENT_MEDIA_PROCESS_TIMEOUT_SECONDS:-10}
+      AGENT_MEDIA_PUT_TIMEOUT_MS: ${AGENT_MEDIA_PUT_TIMEOUT_MS:-30000}
+      AGENT_MEDIA_ATTEMPT_TTL_SECONDS: ${AGENT_MEDIA_ATTEMPT_TTL_SECONDS:-180}
+      AGENT_MEDIA_LOCAL_CONCURRENCY: ${AGENT_MEDIA_LOCAL_CONCURRENCY:-1}
+      AGENT_MEDIA_MAX_PENDING_PER_ORG: ${AGENT_MEDIA_MAX_PENDING_PER_ORG:-1}
+      APP_URL: ${APP_URL:?APP_URL is required}
+      API_URL: ${API_URL:?API_URL is required}
+      PLAYER_URL: ${PLAYER_URL:?PLAYER_URL is required}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-vewport}
+      DB_USER: ${DB_USER:-vewport}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_SSL: "false"
+      DB_LOGGING: "false"
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
+      # ---- Platform-admin console identity (admin.vewport.com) ----
+      # SEPARATE staff login (admin_users table), signed with admin-only secrets
+      # (aud: vewport-admin), distinct from the tenant JWT above. DARK by default:
+      # empty ⇒ admin login returns 503. Set ADMIN_JWT_SECRET + _REFRESH_SECRET in
+      # .env (each ≥32 chars, mutually distinct AND different from JWT_SECRET /
+      # JWT_REFRESH_SECRET, or the api refuses to boot — `openssl rand -hex 32`).
+      # The empty '' defaults are coerced to undefined by the config schema, so an
+      # unset var never crash-loops boot. Bootstrap the first admin once with
+      # `pnpm --filter @vewport/api seed:admin` (reads ADMIN_BOOTSTRAP_*); add the
+      # rest from inside the console. See docs/EXTERNAL_PREREQS.md §8.
+      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:-}
+      ADMIN_JWT_REFRESH_SECRET: ${ADMIN_JWT_REFRESH_SECRET:-}
+      ADMIN_JWT_EXPIRES_IN: ${ADMIN_JWT_EXPIRES_IN:-15m}
+      ADMIN_JWT_REFRESH_EXPIRES_IN: ${ADMIN_JWT_REFRESH_EXPIRES_IN:-7d}
+      ADMIN_BOOTSTRAP_EMAIL: ${ADMIN_BOOTSTRAP_EMAIL:-}
+      ADMIN_BOOTSTRAP_PASSWORD: ${ADMIN_BOOTSTRAP_PASSWORD:-}
+      ADMIN_BOOTSTRAP_NAME: ${ADMIN_BOOTSTRAP_NAME:-}
+      # ---- Admin-API reverse-proxy trust anchor ----
+      # The /v1/admin/* surface (incl. admin login) is hidden behind
+      # AdminProxyGuard: any request lacking this exact header value gets a 404,
+      # so the admin API does NOT exist on api.vewport.com. It is reachable ONLY
+      # through the same-origin admin.vewport.com gateway (the web service's
+      # `/admin/gw/*` route handler), which injects this secret server-side. The
+      # web service MUST carry the SAME value (see its block below). Empty ⇒
+      # guard is a no-op, so this MUST be set in prod (`openssl rand -hex 32`).
+      ADMIN_PROXY_SECRET: ${ADMIN_PROXY_SECRET:-}
+      # Layer 2 (optional/advanced, DARK): when BOTH are set the api verifies the
+      # Cf-Access-Jwt-Assertion header on /v1/admin/*. Requires fronting
+      # api.vewport.com/v1/admin/* with a Cloudflare Access app of the SAME AUD
+      # (the browser calls the api host, not admin.vewport.com) — see the topology
+      # caveat in docs/EXTERNAL_PREREQS.md §8. Leave unset until that is wired.
+      CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN:-}
+      CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
+      MEDIA_DELIVERY: ${MEDIA_DELIVERY:-token}
+      MEDIA_URL_SECRET: ${MEDIA_URL_SECRET:-}
+      STORAGE_CDN_URL: ${STORAGE_CDN_URL:-}
+      STORAGE_AUTO_CREATE_BUCKET: ${STORAGE_AUTO_CREATE_BUCKET:-true}
+      STORAGE_HEALTH_TIMEOUT_MS: ${STORAGE_HEALTH_TIMEOUT_MS:-3000}
+      MEDIA_DISPATCH_INTERVAL_MS: ${MEDIA_DISPATCH_INTERVAL_MS:-5000}
+      UPLOAD_HTTP_ENABLED: ${UPLOAD_HTTP_ENABLED:-false}
+      UPLOAD_HTTP_VIDEO_ENABLED: ${UPLOAD_HTTP_VIDEO_ENABLED:-false}
+      UPLOAD_HTTP_MAX_FILE_BYTES: ${UPLOAD_HTTP_MAX_FILE_BYTES:-52428800}
+      UPLOAD_HTTP_BODY_TIMEOUT_MS: ${UPLOAD_HTTP_BODY_TIMEOUT_MS:-15000}
+      UPLOAD_HTTP_LEASE_MS: ${UPLOAD_HTTP_LEASE_MS:-120000}
+      UPLOAD_HTTP_LOCAL_CONCURRENCY: ${UPLOAD_HTTP_LOCAL_CONCURRENCY:-2}
+      UPLOAD_HTTP_ORG_CONCURRENCY: ${UPLOAD_HTTP_ORG_CONCURRENCY:-2}
+      UPLOAD_HTTP_GLOBAL_CONCURRENCY: ${UPLOAD_HTTP_GLOBAL_CONCURRENCY:-8}
+      UPLOAD_HTTP_WINDOW_MS: ${UPLOAD_HTTP_WINDOW_MS:-60000}
+      UPLOAD_HTTP_ORG_REQUESTS: ${UPLOAD_HTTP_ORG_REQUESTS:-120}
+      UPLOAD_HTTP_GLOBAL_REQUESTS: ${UPLOAD_HTTP_GLOBAL_REQUESTS:-600}
+      UPLOAD_HTTP_ORG_BYTES: ${UPLOAD_HTTP_ORG_BYTES:-536870912}
+      UPLOAD_HTTP_GLOBAL_BYTES: ${UPLOAD_HTTP_GLOBAL_BYTES:-1073741824}
+      MEDIA_DISPATCH_BATCH_SIZE: ${MEDIA_DISPATCH_BATCH_SIZE:-10}
+      MEDIA_DISPATCH_IO_TIMEOUT_MS: ${MEDIA_DISPATCH_IO_TIMEOUT_MS:-1500}
+      MEDIA_DISPATCH_MAX_ATTEMPTS: ${MEDIA_DISPATCH_MAX_ATTEMPTS:-5}
+      MEDIA_DISPATCH_RETRY_BASE_MS: ${MEDIA_DISPATCH_RETRY_BASE_MS:-5000}
+      MEDIA_DISPATCH_RETRY_MAX_MS: ${MEDIA_DISPATCH_RETRY_MAX_MS:-300000}
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-http://storage:8333}
+      STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:-true}
+      STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-vewport}
+      STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_ENDPOINT:-}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY}
+      STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      LOG_LEVEL: ${LOG_LEVEL:-log}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      THROTTLE_TTL: ${THROTTLE_TTL:-60000}
+      THROTTLE_LIMIT: ${THROTTLE_LIMIT:-100}
+      THROTTLE_REDIS_TIMEOUT_MS: ${THROTTLE_REDIS_TIMEOUT_MS:-1500}
+      REDIS_SHUTDOWN_TIMEOUT_MS: ${REDIS_SHUTDOWN_TIMEOUT_MS:-1500}
+      # This profile assumes private cloudflared -> API or nginx -> API (1 hop).
+      # Explicit0, including a copied .env.example, conservatively shares the
+      # proxy bucket; set1 only after checking all paths and no public API port.
+      # Never trust more hops than the shortest possible client-to-API path.
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      OFFLINE_GRACE_MS: ${OFFLINE_GRACE_MS:-90000}
+      OFFLINE_GRACE_INTERVAL_MS: ${OFFLINE_GRACE_INTERVAL_MS:-30000}
+      # Track C (6.0) — run TypeORM migrations before accepting traffic.
+      RUN_MIGRATIONS_ON_BOOT: ${RUN_MIGRATIONS_ON_BOOT:-true}
+      # Billing. BILLING_STUB_MODE defaults true (no Stripe calls / no charge).
+      # In production a stubbed billing service refuses to boot UNLESS the
+      # operator explicitly acknowledges it — so set BILLING_ALLOW_STUB_IN_PROD
+      # =true in .env while Stripe is intentionally off (current prod state).
+      BILLING_STUB_MODE: ${BILLING_STUB_MODE:-true}
+      BILLING_ALLOW_STUB_IN_PROD: ${BILLING_ALLOW_STUB_IN_PROD:-false}
+      # Composition-redesign Phase 6 live binding (default ON; design/media/
+      # composition edits fan out live to every paired screen that shows them).
+      # Set REALTIME_LIVE_BINDING=false in .env to disable per-env.
+      REALTIME_LIVE_BINDING: ${REALTIME_LIVE_BINDING:-true}
+      # Phase 8 VideoWall clock-synced playback (default off until piloted).
+      VIDEOWALL_CLOCK_SYNC: ${VIDEOWALL_CLOCK_SYNC:-false}
+      VIDEOWALL_TICK_INTERVAL_MS: ${VIDEOWALL_TICK_INTERVAL_MS:-1000}
+      # Kiosk runtime base URL — template-source kiosk apps are loaded BY THE
+      # PLAYER in the interactive-overlay iframe from this URL
+      # (player-config.builder.ts kioskRuntimeUrl()). The empty '' default
+      # reads as UNSET (Zod coerces '' → undefined, and the builder falls
+      # back to the dev default http://localhost:4404 — DEAD on real
+      # devices), so production MUST set the public kiosk hostname in .env,
+      # e.g. https://kiosk.vewport.com (the ct100 override defaults to it).
+      KIOSK_RUNTIME_URL: ${KIOSK_RUNTIME_URL:-}
+      # P3a-ii external-stream auth: AES-256-GCM key for encrypting stream
+      # secrets at rest. Optional — unset (empty) leaves the cipher inert
+      # (authed streams disabled, no boot impact). Set in .env to enable.
+      STREAM_SECRET_ENC_KEY: ${STREAM_SECRET_ENC_KEY:-}
+      # Sentry (optional — empty string disables SDK init).
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0.1}
+      # ---- Email (transactional + lifecycle) ----
+      # Dark by default. For Zoho ZeptoMail EU set MAIL_HOST=smtp.zeptomail.eu,
+      # MAIL_USER=emailapikey, MAIL_PASSWORD=<Send Mail token> in .env and leave
+      # RESEND_API_KEY empty (it wins over SMTP). See docs/deploy/ZOHO_SETUP.md.
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SECURE: ${MAIL_SECURE:-false}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Vewport}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:fixture-account-16@example.invalid}
+      MAIL_REPLY_TO: ${MAIL_REPLY_TO:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      # Lifecycle engine. Stays dark until LIFECYCLE_ENABLED=true with a real
+      # transport above + reviewed copy.
+      LIFECYCLE_ENABLED: ${LIFECYCLE_ENABLED:-false}
+      MARKETING_URL: ${MARKETING_URL:-https://vewport.com}
+      # No fallback: the committed dev default made every unsubscribe link
+      # forgeable and reached production once. Compose refuses to interpolate
+      # when unset; the api boot guard (validateEnv) refuses the placeholder.
+      UNSUBSCRIBE_SECRET: ${UNSUBSCRIBE_SECRET:?UNSUBSCRIBE_SECRET is required in production (openssl rand -hex 32)}
+      # ---- CRM lead capture (Zoho CRM EU) ----
+      # Dark by default; the marketing /contact form still succeeds (no lead
+      # created). Set CRM_PROVIDER=zoho + the ZOHO_CRM_* OAuth creds in .env to
+      # forward leads. CORS_ORIGINS MUST include the marketing origin
+      # (https://vewport.com) for the browser POST. See docs/deploy/ZOHO_SETUP.md §8.
+      CRM_PROVIDER: ${CRM_PROVIDER:-none}
+      ZOHO_CRM_CLIENT_ID: ${ZOHO_CRM_CLIENT_ID:-}
+      ZOHO_CRM_CLIENT_SECRET: ${ZOHO_CRM_CLIENT_SECRET:-}
+      ZOHO_CRM_REFRESH_TOKEN: ${ZOHO_CRM_REFRESH_TOKEN:-}
+      ZOHO_CRM_ACCOUNTS_HOST: ${ZOHO_CRM_ACCOUNTS_HOST:-https://accounts.zoho.eu}
+      ZOHO_CRM_API_HOST: ${ZOHO_CRM_API_HOST:-https://www.zohoapis.eu}
+      # Canva Connect (P1a — import Canva designs). DARK by default: empty
+      # creds ⇒ the bridge reports enabled:false. Set CLIENT_ID/SECRET (+ the
+      # already-wired STREAM_SECRET_ENC_KEY, used to encrypt the per-org tokens)
+      # in .env to enable. See docs/deploy/CANVA_SETUP.md. CALLBACK_URL is
+      # empty-safe (schema coerces '' → undefined; derived from API_URL).
+      CANVA_CLIENT_ID: ${CANVA_CLIENT_ID:-}
+      CANVA_CLIENT_SECRET: ${CANVA_CLIENT_SECRET:-}
+      CANVA_CALLBACK_URL: ${CANVA_CALLBACK_URL:-}
+      # CAP/IPAWS emergency-alert ingestion (P2c). DARK by default: with
+      # CAP_FEED_URL / CAP_TARGET_ORG_ID empty the poller never arms (clean
+      # no-op). The empty '' defaults are coerced to undefined by the Zod schema
+      # (same idiom as CANVA_CALLBACK_URL), so an unset var never crash-loops
+      # boot. Set both (feed URL + the org auto-fired alerts belong to) in .env
+      # to enable. Manual broadcasts (POST /v1/alerts/broadcast) work regardless.
+      CAP_FEED_URL: ${CAP_FEED_URL:-}
+      CAP_TARGET_ORG_ID: ${CAP_TARGET_ORG_ID:-}
+      CAP_POLL_INTERVAL_MS: ${CAP_POLL_INTERVAL_MS:-60000}
+      CAP_DEFAULT_DURATION_SEC: ${CAP_DEFAULT_DURATION_SEC:-600}
+      # ---- Federated SSO (OAuth providers) ----
+      # Each provider is DARK until its CLIENT_ID + SECRET are set: the strategy
+      # registers conditionally (auth.module.ts), so an unset provider carries no
+      # /auth/<provider> route or login button. CALLBACK_URL is optional —
+      # derived as <API_URL>/v1/auth/<provider>/callback when empty. Federated
+      # sign-ups are bound by (provider, subject) in oauth_identities (R-002) and
+      # gated to /set-password (no OAuth-only accounts). To enable: register an
+      # OAuth app with the provider using the redirect URI in the Federated SSO
+      # checklist in docs/EXTERNAL_PREREQS.md, then set the creds below in .env.
+      #
+      # GOOGLE is the provider Vewport advertises — wire it first (it makes the
+      # "SSO on every tier" pricing/marketing claim true).
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:-}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_TENANT: ${MICROSOFT_TENANT:-common}
+      MICROSOFT_CALLBACK_URL: ${MICROSOFT_CALLBACK_URL:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GITHUB_CALLBACK_URL: ${GITHUB_CALLBACK_URL:-}
+      APPLE_CLIENT_ID: ${APPLE_CLIENT_ID:-}
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
+      APPLE_KEY_ID: ${APPLE_KEY_ID:-}
+      APPLE_PRIVATE_KEY: ${APPLE_PRIVATE_KEY:-}
+      APPLE_CALLBACK_URL: ${APPLE_CALLBACK_URL:-}
+    ports:
+      - "127.0.0.1:${API_PORT:-4000}:4000"
+    volumes:
+      - api_uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+        required: false
+
+  # ==========================================================
+  # recorder — headless screen-capture worker (SA-16 / ST-11).
+  #
+  # Same NestJS api code as the `api` service, but built from
+  # docker/recorder.Dockerfile so the image bundles Chromium + ffmpeg.
+  # RECORDER_WORKER_ENABLED=true (baked into the image) makes THIS the
+  # only process that drains the `screen-recording` queue; the api
+  # service leaves the flag unset, so the two never double-consume.
+  #
+  # It shares the api's DB / Redis / storage / JWT config so it can
+  # resolve + finalize the recording row and upload the webm. It does
+  # NOT publish a port — it is a pure queue consumer (the embedded HTTP
+  # server still answers the in-container healthcheck on :4000).
+  #
+  # Opt-in: starts only with the `recorder` profile so a deployment that
+  # hasn't enabled screen capture doesn't pay the ~400 MB Chromium image:
+  #   docker compose -f docker-compose.prod.yml --profile recorder up -d
+  # ==========================================================
+  recorder:
+    networks: [default, storage-private]
+    image: vewport/recorder:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: docker/recorder.Dockerfile
+    profiles: ["recorder"]
+    restart: unless-stopped
+    logging: *default-logging
+    # Chromium + ffmpeg are memory-hungry; a single headless render of a
+    # 4K screen can spike. Cap generously but bounded so a runaway render
+    # cannot OOM the host. /dev/shm is tiny by default in containers and
+    # Chromium uses it heavily — we pass --disable-dev-shm-usage in the
+    # processor, but a larger shm still helps decode-heavy pages.
+    mem_limit: 2g
+    shm_size: 1g
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      # The recorder is a queue consumer; it must NOT re-run migrations
+      # (the api owns the boot-migration step) to avoid two processes
+      # racing the same DDL.
+      RUN_MIGRATIONS_ON_BOOT: "false"
+      # Screen-recorder switches. Image defaults already set these, but
+      # surface them here so an operator can see/override the knobs.
+      RECORDER_WORKER_ENABLED: ${RECORDER_WORKER_ENABLED:-true}
+      # Role flags (idle-load reduction, 2026-07-21): this container boots
+      # the same AppModule as the api, so without these it would attach a
+      # duplicate copy of every shared BullMQ consumer and re-arm every
+      # setInterval scheduler — doubling idle Redis polling and Postgres
+      # sweeps. Its ONLY consumer is the screen-recording worker above.
+      QUEUE_WORKERS_ENABLED: "false"
+      BACKGROUND_SCHEDULERS_ENABLED: "false"
+      # Boots the full AppModule, so validateEnv's production guard applies
+      # here too — without this reference the container falls back to the
+      # banned dev default and refuses to boot (proven on the 2026-07-21
+      # deploy: recorder crash-looped until this line existed).
+      UNSUBSCRIBE_SECRET: ${UNSUBSCRIBE_SECRET:?UNSUBSCRIBE_SECRET is required in production (openssl rand -hex 32)}
+      RECORDER_CHROMIUM_PATH: ${RECORDER_CHROMIUM_PATH:-/usr/bin/chromium}
+      RECORDER_FRAMERATE: ${RECORDER_FRAMERATE:-10}
+      APP_URL: ${APP_URL:?APP_URL is required}
+      API_URL: ${API_URL:?API_URL is required}
+      PLAYER_URL: ${PLAYER_URL:?PLAYER_URL is required}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-vewport}
+      DB_USER: ${DB_USER:-vewport}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_SSL: "false"
+      DB_LOGGING: "false"
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
+      MEDIA_DELIVERY: ${MEDIA_DELIVERY:-token}
+      MEDIA_URL_SECRET: ${MEDIA_URL_SECRET:-}
+      STORAGE_CDN_URL: ${STORAGE_CDN_URL:-}
+      STORAGE_AUTO_CREATE_BUCKET: ${STORAGE_AUTO_CREATE_BUCKET:-true}
+      STORAGE_HEALTH_TIMEOUT_MS: ${STORAGE_HEALTH_TIMEOUT_MS:-3000}
+      MEDIA_DISPATCH_INTERVAL_MS: ${MEDIA_DISPATCH_INTERVAL_MS:-5000}
+      MEDIA_DISPATCH_BATCH_SIZE: ${MEDIA_DISPATCH_BATCH_SIZE:-10}
+      MEDIA_DISPATCH_IO_TIMEOUT_MS: ${MEDIA_DISPATCH_IO_TIMEOUT_MS:-1500}
+      MEDIA_DISPATCH_MAX_ATTEMPTS: ${MEDIA_DISPATCH_MAX_ATTEMPTS:-5}
+      MEDIA_DISPATCH_RETRY_BASE_MS: ${MEDIA_DISPATCH_RETRY_BASE_MS:-5000}
+      MEDIA_DISPATCH_RETRY_MAX_MS: ${MEDIA_DISPATCH_RETRY_MAX_MS:-300000}
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-http://storage:8333}
+      STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:-true}
+      STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-vewport}
+      STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_ENDPOINT:-}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY}
+      STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
+      # The recorder serves no public traffic, but the embedded Nest app
+      # still validates CORS_ORIGINS at boot, so pass the same value.
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      LOG_LEVEL: ${LOG_LEVEL:-log}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      # Billing boots in the embedded app too; keep it stubbed like the api.
+      BILLING_STUB_MODE: ${BILLING_STUB_MODE:-true}
+      BILLING_ALLOW_STUB_IN_PROD: ${BILLING_ALLOW_STUB_IN_PROD:-false}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+        required: false
+
+  # ==========================================================
+  # office-convert — slide-deck/PDF converter worker (P1b).
+  #
+  # Same NestJS api code as the `api` service, but built from
+  # docker/office-convert.Dockerfile so the image bundles LibreOffice +
+  # poppler. OFFICE_CONVERT_WORKER_ENABLED=true (baked into the image)
+  # makes THIS the only process that drains the `office-convert` queue;
+  # the api leaves the flag unset, so the two never double-consume.
+  #
+  # Opt-in: starts only with the `office` profile so a deployment that
+  # hasn't enabled deck conversion doesn't pay the ~400 MB LibreOffice image:
+  #   docker compose -f docker-compose.prod.yml --profile office up -d
+  # Until it runs, an uploaded .pptx/.pdf simply waits in Redis (the source
+  # media stays `processing`).
+  # ==========================================================
+  office-convert:
+    networks: [default, storage-private]
+    image: vewport/office-convert:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: docker/office-convert.Dockerfile
+    profiles: ["office"]
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 2g
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      # Consumer only — the api owns the boot-migration step.
+      RUN_MIGRATIONS_ON_BOOT: "false"
+      OFFICE_CONVERT_WORKER_ENABLED: ${OFFICE_CONVERT_WORKER_ENABLED:-true}
+      # Role flags (idle-load reduction, 2026-07-21): consumer-only container
+      # — no duplicate shared workers, no duplicate schedulers (see the
+      # recorder service for the full rationale).
+      QUEUE_WORKERS_ENABLED: "false"
+      BACKGROUND_SCHEDULERS_ENABLED: "false"
+      # Full AppModule boot — same validateEnv production guard as the
+      # recorder; see the recorder service comment.
+      UNSUBSCRIBE_SECRET: ${UNSUBSCRIBE_SECRET:?UNSUBSCRIBE_SECRET is required in production (openssl rand -hex 32)}
+      OFFICE_CONVERT_DPI: ${OFFICE_CONVERT_DPI:-150}
+      OFFICE_CONVERT_PAGE_SECONDS: ${OFFICE_CONVERT_PAGE_SECONDS:-8}
+      APP_URL: ${APP_URL:?APP_URL is required}
+      API_URL: ${API_URL:?API_URL is required}
+      PLAYER_URL: ${PLAYER_URL:?PLAYER_URL is required}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-vewport}
+      DB_USER: ${DB_USER:-vewport}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_SSL: "false"
+      DB_LOGGING: "false"
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
+      MEDIA_DELIVERY: ${MEDIA_DELIVERY:-token}
+      MEDIA_URL_SECRET: ${MEDIA_URL_SECRET:-}
+      STORAGE_CDN_URL: ${STORAGE_CDN_URL:-}
+      STORAGE_AUTO_CREATE_BUCKET: ${STORAGE_AUTO_CREATE_BUCKET:-true}
+      STORAGE_HEALTH_TIMEOUT_MS: ${STORAGE_HEALTH_TIMEOUT_MS:-3000}
+      MEDIA_DISPATCH_INTERVAL_MS: ${MEDIA_DISPATCH_INTERVAL_MS:-5000}
+      MEDIA_DISPATCH_BATCH_SIZE: ${MEDIA_DISPATCH_BATCH_SIZE:-10}
+      MEDIA_DISPATCH_IO_TIMEOUT_MS: ${MEDIA_DISPATCH_IO_TIMEOUT_MS:-1500}
+      MEDIA_DISPATCH_MAX_ATTEMPTS: ${MEDIA_DISPATCH_MAX_ATTEMPTS:-5}
+      MEDIA_DISPATCH_RETRY_BASE_MS: ${MEDIA_DISPATCH_RETRY_BASE_MS:-5000}
+      MEDIA_DISPATCH_RETRY_MAX_MS: ${MEDIA_DISPATCH_RETRY_MAX_MS:-300000}
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-http://storage:8333}
+      STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:-true}
+      STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-vewport}
+      STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_ENDPOINT:-}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY}
+      STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
+      # Media delivery (plans/private-media-gateway.md): MEDIA_DELIVERY +
+      # MEDIA_URL_SECRET for the api are wired in docker-compose.ct100.yml's api
+      # override, NOT here — `docker compose config` silently drops them when set
+      # in this file (cause unknown; the neighbouring keys merge fine, and the
+      # ct100 override's STORAGE_PUBLIC_ENDPOINT in the same block reaches the
+      # container). The media-gateway service below carries its own copy.
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      LOG_LEVEL: ${LOG_LEVEL:-log}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      BILLING_STUB_MODE: ${BILLING_STUB_MODE:-true}
+      BILLING_ALLOW_STUB_IN_PROD: ${BILLING_ALLOW_STUB_IN_PROD:-false}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+        required: false
+
+  web:
+    image: vewport/web:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?NEXT_PUBLIC_APP_URL is required}
+        NEXT_PUBLIC_PLAYER_URL: ${NEXT_PUBLIC_PLAYER_URL:?NEXT_PUBLIC_PLAYER_URL is required}
+        # Public marketing origin — baked into the auth-page "back to site" link.
+        NEXT_PUBLIC_MARKETING_URL: ${NEXT_PUBLIC_MARKETING_URL:-https://vewport.com}
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
+        # SAML SSO UI (settings card + login SSO panel) — DARK by default.
+        # Baked at build time; set "true" and rebuild the web image to surface it.
+        NEXT_PUBLIC_SAML_ENABLED: ${NEXT_PUBLIC_SAML_ENABLED:-}
+        NEXT_PUBLIC_CONTROLLED_UPLOADS_ENABLED: ${NEXT_PUBLIC_CONTROLLED_UPLOADS_ENABLED:-false}
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+      # ---- Admin-API reverse-proxy gateway (server-ONLY, never NEXT_PUBLIC_) ----
+      # The admin console (admin.vewport.com) calls a same-origin gateway at
+      # `/admin/gw/*` (apps/web route handler) instead of the public api host;
+      # that handler forwards over the internal Docker network to ADMIN_API_
+      # INTERNAL_URL and stamps ADMIN_PROXY_SECRET (must MATCH the api's value)
+      # so the api's AdminProxyGuard accepts it. This is the ONLY path from the
+      # browser to the admin API — api.vewport.com/v1/admin/* returns 404.
+      ADMIN_API_INTERNAL_URL: ${ADMIN_API_INTERNAL_URL:-http://api:4000/v1}
+      ADMIN_PROXY_SECRET: ${ADMIN_PROXY_SECRET:-}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    depends_on:
+      - api
+
+  player:
+    image: vewport/player:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: docker/player.Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:?VITE_API_URL is required}
+        VITE_WS_URL: ${VITE_WS_URL:?VITE_WS_URL is required}
+        # Dashboard origin baked into the pairing QR's claim deep link. REQUIRED
+        # in prod: the derived fallback (api.<host> → <host>) lands on the
+        # marketing apex for the vewport.com topology, not the app dashboard.
+        VITE_PORTAL_URL: ${VITE_PORTAL_URL:?VITE_PORTAL_URL is required (dashboard origin, e.g. https://app.vewport.com)}
+        VITE_APP_VERSION: ${VITE_APP_VERSION:-0.0.0}
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+    restart: unless-stopped
+    logging: *default-logging
+    ports:
+      - "127.0.0.1:${PLAYER_PORT:-3001}:80"
+    depends_on:
+      - api
+
+  # ==========================================================
+  # kiosk — the standalone interactive kiosk runtime (apps/kiosk).
+  #
+  # Static Vite SPA behind nginx. The PLAYER loads it in the
+  # interactive-overlay iframe for template-source kiosk apps
+  # (PlayerConfig.activeKioskApp.appUrl = the api's KIOSK_RUNTIME_URL,
+  # wired on the api service above). NO build args: the runtime never
+  # calls the api — it talks only over the postMessage bridge to its
+  # parent player, so one image works for any hostname.
+  #
+  # Internal-only here (media-gateway pattern): the ingress layer
+  # publishes it where needed — docker-compose.ct100.yml maps host
+  # port 8095 for the kiosk.vewport.com tunnel hostname.
+  # Healthcheck lives in the Dockerfile (GET /healthz), like player.
+  # ==========================================================
+  kiosk:
+    image: vewport/kiosk:${IMAGE_TAG:-latest}
+    # Opt-in service. The kiosk layer is PARKED for launch (ADR 160, dark
+    # behind the api's KIOSK_ENABLED kill-switch), so the runtime does not
+    # start with a plain `up -d`. Start it explicitly when re-lighting kiosk:
+    #   docker compose --profile kiosk up -d
+    profiles: ["kiosk"]
+    build:
+      context: .
+      dockerfile: docker/kiosk.Dockerfile
+    restart: unless-stopped
+    logging: *default-logging
+
+  nginx:
+    image: vewport/nginx:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: docker/nginx.Dockerfile
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      DOMAIN: ${DOMAIN:-}
+      APP_DOMAIN: ${APP_DOMAIN:-}
+      PLAYER_DOMAIN: ${PLAYER_DOMAIN:-}
+      MEDIA_DOMAIN: ${MEDIA_DOMAIN:-}
+      NGINX_PUBLIC_HTTPS_PORT: ${NGINX_PUBLIC_HTTPS_PORT:-443}
+      MEDIA_MAX_UPLOAD_BODY_BYTES: ${MEDIA_MAX_UPLOAD_BODY_BYTES:-5368709120}
+    ports:
+      - "${NGINX_HTTP_PORT:-80}:80"
+      - "${NGINX_HTTPS_PORT:-443}:443"
+    volumes:
+      - letsencrypt_certs:/etc/letsencrypt:ro
+      - letsencrypt_webroot:/var/www/certbot:ro
+    depends_on:
+      - api
+      - web
+      - player
+      - media-gateway
+
+  # ==========================================================
+  # media-gateway — private, edge-cacheable media delivery.
+  #
+  # nginx validates a stable HMAC-derived token on every request
+  # then proxies to internal MinIO. Cloudflare caches on the stable
+  # /m/<token>/<key> path. MinIO is NOT published to the host; this
+  # gateway is the only ingress for media.
+  #
+  # See plans/private-media-gateway.md for the full design and the
+  # safe cutover sequence (spare port → swap to 8094 → remove MinIO
+  # host publish).
+  #
+  # MEDIA_URL_SECRET must be a 32-byte random secret — set in .env.
+  # Generate with: openssl rand -hex 32
+  # ==========================================================
+  media-gateway:
+    networks: [default, storage-private]
+    image: vewport/media-gateway:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: docker/media-gateway.Dockerfile
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      MEDIA_URL_SECRET: ${MEDIA_URL_SECRET:?MEDIA_URL_SECRET is required}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-http://storage:8333}
+      STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:-true}
+      STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-vewport}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY}
+      MEDIA_MAX_UPLOAD_BODY_BYTES: ${MEDIA_MAX_UPLOAD_BODY_BYTES:-5368709120}
+    ports:
+      - "127.0.0.1:${MEDIA_GATEWAY_HOST_PORT:-4494}:8080"
+    depends_on:
+      storage:
+        condition: service_healthy
+        required: false
+    healthcheck:
+      # 127.0.0.1, NOT localhost: BusyBox wget resolves localhost to ::1 first
+      # but nginx `listen 8080` is IPv4-only → "connection refused" → wrongly
+      # unhealthy (this compose healthcheck overrides the Dockerfile's).
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ==========================================================
+  # backup — on-demand Postgres dump runner.
+  # Invoke via:
+  #   docker compose -f docker-compose.prod.yml --profile backup \
+  #     run --rm backup
+  # Not included in `up -d` because of the `profiles:` directive.
+  # ==========================================================
+  backup:
+    networks: [default, storage-private]
+    image: vewport/backup:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: docker/backup.Dockerfile
+    profiles: ["backup"]
+    logging: *default-logging
+    environment:
+      # DATABASE_URL is assembled from the same pieces the api uses.
+      DATABASE_URL: postgresql://${DB_USER:-vewport}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-vewport}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_PREFIX: ${BACKUP_S3_PREFIX:-backups/postgres/}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-http://storage:8333}
+      STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:-true}
+      STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY}
+      STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
+    depends_on:
+      storage:
+        condition: service_healthy
+        required: false
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  redis_data:
+  storage_data:
+  api_uploads:
+  letsencrypt_certs:
+  letsencrypt_webroot:
+
+networks:
+  default: {}
+  storage-private:
+    internal: true

@@ -1,0 +1,58 @@
+{
+  "$comment": "Ratchet baseline for scripts/design/check-conventions.mjs. Per-rule, per-file counts of KNOWN pre-existing violations. A count above the recorded number (or a violation in a file that is not listed) FAILS the gate. A count below it is a fix — the gate stays green and asks you to re-run --update-baseline so the ratchet tightens. Regenerate with: node scripts/design/check-conventions.mjs --update-baseline. This file is a debt ledger: shrink it, never grow it.",
+  "generatedAt": "2026-08-05T00:15:27.569Z",
+  "rules": {
+    "filename": {
+      "reportOnly": false,
+      "total": 0,
+      "files": {}
+    },
+    "no-raw-hex": {
+      "reportOnly": false,
+      "total": 146,
+      "files": {
+        "apps/marketing/src/app/global-error.tsx": 4,
+        "apps/marketing/src/app/globals.css": 2,
+        "apps/player/src/components/DebugOverlay.tsx": 9,
+        "apps/player/src/components/DisconnectButton.tsx": 18,
+        "apps/player/src/components/FullscreenToggle.tsx": 3,
+        "apps/player/src/components/KioskOverlay.tsx": 4,
+        "apps/player/src/components/PairingScreen.tsx": 18,
+        "apps/player/src/components/PlayerView.tsx": 5,
+        "apps/player/src/components/StatusPill.tsx": 4,
+        "apps/player/src/engine/ContentRenderer.ts": 6,
+        "apps/player/src/engine/LivePreviewReceiver.ts": 7,
+        "apps/player/src/engine/SnapshotCapturer.ts": 1,
+        "apps/player/src/styles.css": 19,
+        "apps/web/src/components/onboarding/TourEngine.tsx": 1,
+        "apps/web/src/styles/globals.css": 10,
+        "packages/animation-engine/src/presets.ts": 3,
+        "packages/shared-types/src/agent.ts": 2,
+        "packages/shared-types/src/design.ts": 1,
+        "packages/shared-types/src/widgets.ts": 29
+      }
+    },
+    "no-raw-tailwind-palette": {
+      "reportOnly": false,
+      "total": 26,
+      "files": {
+        "apps/web/src/components/compositions/editor/PlacementItem.tsx": 6,
+        "apps/web/src/components/media/MediaCard.tsx": 4,
+        "apps/web/src/components/media/StorageBreakdownBars.tsx": 2,
+        "apps/web/src/components/video-walls/editor/CanvasItem.tsx": 10,
+        "apps/web/src/components/video-walls/editor/VideoWallCanvas.tsx": 2,
+        "apps/web/src/components/video-walls/editor/VideoWallLayersPanel.tsx": 2
+      }
+    },
+    "no-arbitrary-z-index": {
+      "reportOnly": false,
+      "total": 0,
+      "files": {}
+    },
+    "no-sonner-import": {
+      "reportOnly": false,
+      "total": 0,
+      "files": {}
+    }
+  }
+}

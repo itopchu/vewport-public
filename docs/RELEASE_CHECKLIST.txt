@@ -1,0 +1,115 @@
+VEWPORT - PUBLIC SOURCE REVIEW AND RELEASE CHECKLIST
+Prepared: 2026-12-02
+
+STATUS AND SCOPE
+This is a sanitized source review snapshot, not an accepted production release.
+The latest retained functional evidence is from controlled local tests on
+2026-11-05. Publishing this snapshot does not rerun or expand that evidence.
+Application development remains paused.
+
+This public copy intentionally excludes all Markdown files, internal planning
+and security reports, previous Git history, all environment files (including
+configuration templates), local credentials, runtime uploads,
+operational smoke/deployment tools, account screenshots and reference photos.
+Operational mailbox defaults in retained source/configuration have been replaced
+with reserved examples. Supply your own validated environment before running. Third-party license notices remain intact.
+
+The omitted Markdown includes the application's help content and documentation
+gate inputs. The omitted marketing images have direct source imports. Restore
+reviewed documentation and suitable owned/licensed media before claiming those
+features, builds or packaging work. No full build or deployment of this sanitized
+copy has been accepted. Required configuration and commercial license terms
+must be supplied and reviewed before distribution or production use.
+
+EVIDENCE ALREADY AVAILABLE - LIMITED SCOPE
+[x] Controlled account login, private image upload, playlist assignment, manual
+    browser-player pairing and observed content display.
+[x] Same-version removal/recreation of all packaged services preserves the
+    controlled account, content and paired-screen identities.
+[x] Named local tests cover selected quota, ownership, tenant and retry cases.
+These are narrow technical proofs, not complete supported-device acceptance.
+
+MISSING OR INCOMPLETE CUSTOMER WORKFLOWS
+[ ] Complete durable upload progress, retry, cancellation and restart recovery
+    across dashboard, player, background processing and external-AI clients.
+[ ] Accept the complete ordinary customer journey on supported hardware.
+[ ] Verify manual/QR pairing, replacement, re-pairing and honest device status.
+[ ] Accept timezone/priority scheduling, emergency override and normal return.
+[ ] Accept player restart, offline operation and network/backend recovery.
+[ ] Finish onboarding, permission feedback and clear empty/error/progress states.
+[ ] Complete reusable ZIP widget import, configuration, preview, screen playback,
+    update, failed replacement, disable/delete and offline/restart behavior.
+[ ] Complete desktop-AI discovery, staging, preview, exact operator approval,
+    retry-safe publication, observed screen delivery and guarded restoration.
+
+SECURITY CONTROLS REQUIRING RELEASE-WIDE VERIFICATION
+[ ] Tenant isolation for every organization-scoped read, write and file access.
+[ ] Roles, creator/staff/device authority, API-key scope and least privilege.
+[ ] Expiry/revocation, logout, suspension, bans and session invalidation across
+    HTTP, WebSocket, player and background-worker paths.
+[ ] Authentication, MFA/recovery, SSO where offered, CSRF/CORS, rate limits and
+    brute-force protections; verify error handling does not reveal sensitive data.
+[ ] Signed/private media access, revocation, cache/CDN invalidation and deletion.
+[ ] Untrusted media and ZIP validation, iframe/CSP isolation, outbound URL/redirect
+    controls, resource limits and safe handling of malformed/oversized content.
+[ ] Retry/race/interruption tests preserve quota accounting and object ownership;
+    uncertain data must not be deleted or silently released from accounting.
+[ ] Production secret provisioning, rotation, transport security, logging/privacy
+    redaction, data retention and applicable at-rest protection.
+[ ] Payment/webhook verification, idempotency, ordering and refund/chargeback races.
+[ ] Dependency and supply-chain review, applicable vulnerability remediation,
+    third-party license obligations and independent security review.
+An open check means acceptance is outstanding; it is not a public claim that
+the control is absent or that a specific exploitable vulnerability is known.
+
+LICENSING, HOSTING AND CHECKOUT
+[ ] Finish software entitlements, purchase proof and optional hosting separation.
+[ ] Complete checkout, invoices, cancellation, refunds and chargeback behavior.
+[ ] Reconcile legacy plans/free periods/UI with the chosen commercial contract.
+[ ] Approve final prices, update/support periods, refund and transfer terms.
+[ ] Align marketing, help, supported-feature claims and translations.
+[ ] Finalize redistribution notices and versioned delivery/support obligations.
+
+INSTALLATION, UPDATES AND DISASTER RECOVERY
+[ ] Accept both bundled SeaweedFS and external S3 storage profiles.
+[ ] Verify fresh installation and secret bootstrap from a clean environment.
+[ ] Verify a meaningful older-to-newer upgrade, migration compatibility and
+    ownership-preserving rollback; same-version restart is not upgrade proof.
+[ ] Restore database plus media onto another host with the original unavailable.
+[ ] Verify tenant-safe export/import and measure recovery time/data-loss objectives.
+[ ] Deliver versioned install, update, rollback, restore and support instructions.
+
+RELIABILITY, PERFORMANCE AND OPERATIONS
+[ ] Bound database/cache/session/queue waits, retries and failure handling.
+[ ] Verify durable job delivery, processing status, dead-letter recovery,
+    analytics durability and snapshot upload completion.
+[ ] Exercise representative screen fleets and declared latency/resource limits:
+    CPU, memory, queues, disk, requests, bandwidth and object-storage growth.
+[ ] Complete separately authorized soak and failure-recovery acceptance.
+[ ] Measure hosting/egress/mail/backup/support costs and enforce sensible limits.
+[ ] Verify monitoring, alerting, retention, capacity and incident/recovery procedures.
+
+UI, ACCESSIBILITY AND FINAL ACCEPTANCE
+[ ] Finish supported mobile layouts, navigation, touch targets and core flows.
+[ ] Complete both themes, contrast, keyboard/screen-reader accessibility, fonts
+    and supported-display visual acceptance; resolve known layout crowding.
+[ ] Accept real camera/QR behavior and supported physical display/player setups.
+[ ] Measure time and errors for a first-time user's first successful publication.
+
+CI/CD AND RELEASE CONTROL
+[ ] Re-establish validated CI using the same maintained local gates.
+[ ] Separate quick checks, integration fixtures and authorized deeper test lanes.
+[ ] Verify dependency installation, type/lint/tests, builds, design/tokens and
+    restored documentation checks against the exact release candidate.
+[ ] Review secrets/privacy again before every public source update; do not merge
+    private history or restore excluded internal documents into this repository.
+[ ] Produce identified artifacts with upgrade/rollback and recovery evidence.
+[ ] Obtain final engineering and product acceptance before production promotion.
+[ ] Verify production rollout, health and rollback through the owning workflow.
+
+HOW TO REVIEW
+Start with one incomplete customer workflow and produce a repeatable, isolated
+proof through the real application paths. Record inputs, expected/observed
+results and remaining limits. Use synthetic data; do not post credentials,
+customer information or detailed exploit instructions in public issues.
+This list is a public review summary, not a second internal work ledger.

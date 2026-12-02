@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vewport — digital signage, done right</title>
+    <meta
+      name="description"
+      content="Vewport is a production-grade digital signage platform. The marketing site is on its way — the app is live now."
+    />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%236366f1'/%3E%3C/svg%3E" />
+    <style>
+      :root {
+        --bg: #09090b;
+        --surface: #18181b;
+        --border: #27272a;
+        --text-1: #fafafa;
+        --text-2: #a1a1aa;
+        --text-3: #71717a;
+        --accent: #6366f1;
+        --accent-strong: #818cf8;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body { height: 100%; }
+      body {
+        background:
+          radial-gradient(60rem 40rem at 50% -10%, rgba(99, 102, 241, 0.16), transparent 70%),
+          var(--bg);
+        color: var(--text-1);
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+          Inter, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        display: flex;
+        flex-direction: column;
+        min-height: 100%;
+      }
+      main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 2rem 1.5rem;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin-bottom: 2.5rem;
+      }
+      .mark {
+        width: 2.75rem;
+        height: 2.75rem;
+        border-radius: 0.75rem;
+        background: linear-gradient(150deg, var(--accent-strong), var(--accent));
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 1.125rem;
+        letter-spacing: 0.02em;
+        box-shadow: 0 0.5rem 1.5rem rgba(99, 102, 241, 0.35);
+      }
+      .wordmark { font-size: 1.375rem; font-weight: 700; letter-spacing: -0.01em; }
+      .badge {
+        display: inline-block;
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--accent-strong);
+        background: rgba(99, 102, 241, 0.1);
+        border: 1px solid rgba(99, 102, 241, 0.25);
+        border-radius: 999px;
+        padding: 0.35rem 0.85rem;
+        margin-bottom: 1.5rem;
+      }
+      h1 {
+        font-size: clamp(2rem, 6vw, 3.25rem);
+        line-height: 1.1;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        max-width: 36rem;
+      }
+      h1 .grad {
+        background: linear-gradient(120deg, var(--accent-strong), #c7d2fe);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      p.lead {
+        margin-top: 1.25rem;
+        font-size: clamp(1rem, 2.5vw, 1.15rem);
+        line-height: 1.6;
+        color: var(--text-2);
+        max-width: 34rem;
+      }
+      .actions {
+        margin-top: 2.25rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.875rem;
+        justify-content: center;
+      }
+      a.btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.95rem;
+        font-weight: 600;
+        text-decoration: none;
+        border-radius: 0.625rem;
+        padding: 0.8rem 1.5rem;
+        transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
+      }
+      a.btn:active { transform: scale(0.98); }
+      a.primary {
+        background: var(--accent);
+        color: #fff;
+      }
+      a.primary:hover { background: var(--accent-strong); }
+      a.secondary {
+        background: var(--surface);
+        color: var(--text-1);
+        border: 1px solid var(--border);
+      }
+      a.secondary:hover { border-color: #3f3f46; }
+      .features {
+        margin-top: 3.5rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.5rem 2.5rem;
+        justify-content: center;
+        color: var(--text-3);
+        font-size: 0.875rem;
+      }
+      .features span { display: inline-flex; align-items: center; gap: 0.45rem; }
+      .dot { width: 0.4rem; height: 0.4rem; border-radius: 999px; background: var(--accent); }
+      footer {
+        text-align: center;
+        padding: 1.75rem 1.5rem;
+        color: var(--text-3);
+        font-size: 0.8rem;
+        border-top: 1px solid var(--border);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand">
+        <div class="mark">V</div>
+        <div class="wordmark">Vewport</div>
+      </div>
+
+      <span class="badge">The platform is live</span>
+      <h1>
+        Digital signage,
+        <span class="grad">done right.</span>
+      </h1>
+      <p class="lead">
+        Design once, drive every screen. Multi-screen layouts, scheduled
+        playlists, and live monitoring — from one dashboard. Our full site is
+        on its way; the app is ready for you now.
+      </p>
+
+      <div class="actions">
+        <a class="btn primary" href="https://app.vewport.com">Launch the app</a>
+        <a class="btn secondary" href="https://app.vewport.com/login">Sign in</a>
+      </div>
+
+      <div class="features">
+        <span><span class="dot"></span>Multi-screen layouts</span>
+        <span><span class="dot"></span>Scheduled playlists</span>
+        <span><span class="dot"></span>Live screen monitoring</span>
+      </div>
+    </main>
+
+    <footer>&copy; Vewport. All rights reserved.</footer>
+  </body>
+</html>

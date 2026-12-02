@@ -1,0 +1,158 @@
+# ============================================================
+# Vewport — TEST environment overlay
+#
+# Brings up the full stack (api + web + player + marketing — from
+# the dev compose) PLUS a real Odoo 19 CE with the
+# vewport_digital_signage addon mounted live, so end-to-end
+# scenarios across every product surface are runnable from one
+# laptop with one command.
+#
+# Usage:
+#   ./scripts/test-up.sh up           # build + bring up everything
+#   ./scripts/test-up.sh ps           # service status
+#   ./scripts/test-up.sh logs odoo    # tail one service
+#   ./scripts/test-up.sh down         # stop, keep volumes
+#   ./scripts/test-up.sh nuke         # stop + drop ALL volumes (clean slate)
+#
+# Or directly:
+#   docker compose -f docker-compose.yml -f docker-compose.test.yml up -d
+#
+# What's different from docker-compose.prod.yml + the
+# distributions/odoo-selfhost overlay:
+#
+#   - Source-mounted hot-reload for api / web / player / marketing
+#     (inherited from docker-compose.yml). Edit code → see it live.
+#   - Odoo addon mounted from apps/odoo/ instead of baked into a
+#     custom image. Edit Python files → restart the odoo container
+#     and Odoo upgrades the module on next boot.
+#   - CORS_ORIGINS extended to include marketing (4403) and Odoo
+#     (8069) so cross-origin XHR works during scenario tests.
+#   - Stock odoo:19 image — no custom Dockerfile.odoo build step
+#     (saves ~30s on first boot vs the prod overlay).
+#
+# Ports (host → container; everything bound to localhost):
+#   4400  api               (NestJS REST + WebSocket)
+#   4401  web               (Next.js dashboard)
+#   4402  player            (Vite SPA — the screen player)
+#   4403  marketing         (Next.js marketing site)
+#   4432  postgres          (vewport DB)
+#   4479  redis             (cache + BullMQ)
+#   4490  private S3 API    (SeaweedFS, loopback)
+#   8069  odoo              (Odoo 19 CE web)
+#   8072  odoo gevent       (chat / bus.bus / websocket worker)
+# ============================================================
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  # ------------------------------------------------------------
+  # CORS override on the api so the marketing site (4403) and
+  # the Odoo backend (8069) can both XHR into /v1 during e2e
+  # scenarios. Inherits everything else from the base api block.
+  # ------------------------------------------------------------
+  api:
+    environment:
+      CORS_ORIGINS: >-
+        http://localhost:4401,http://localhost:4402,http://localhost:4403,http://localhost:8069
+
+  # ------------------------------------------------------------
+  # Dedicated postgres for Odoo. Same separation rationale as the
+  # self-host bundle: Odoo manages its own roles + schema and we
+  # don't want version skew with the Vewport application DB.
+  # ------------------------------------------------------------
+  odoo_postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      POSTGRES_DB: ${ODOO_DB_NAME:-odoo}
+      POSTGRES_USER: ${ODOO_DB_USER:-odoo}
+      POSTGRES_PASSWORD: ${ODOO_DB_PASSWORD:-odoo}
+    volumes:
+      - odoo_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ODOO_DB_USER:-odoo}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ------------------------------------------------------------
+  # Odoo 19 CE with the vewport_digital_signage addon LIVE-MOUNTED
+  # from the repo. Edit apps/odoo/vewport_digital_signage/**/*.py
+  # then restart the container and Odoo re-upgrades the module on
+  # next boot. (Odoo doesn't have true HMR — restart is the workflow.)
+  #
+  # First-boot autosetup (no UI clicks required):
+  #   1. odoo_postgres comes up healthy.
+  #   2. Odoo connects, sees the empty `odoo` database, runs base
+  #      module init.
+  #   3. `--init=vewport_digital_signage` installs the addon.
+  #   4. The default admin user is created with admin / admin.
+  #   5. The master (database-manager) password is whatever
+  #      ODOO_MASTER_PASSWORD resolves to — defaults to `admin`
+  #      for local dev, override in .env for anything shared.
+  #   6. db_filter pins the login screen to the single `odoo` DB
+  #      so the picker never appears.
+  # First boot: ~60s on a 4 vCPU machine. Subsequent boots: 5–10s
+  # (--init is a no-op once the module is installed).
+  # ------------------------------------------------------------
+  odoo:
+    image: odoo:19
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      HOST: odoo_postgres
+      USER: ${ODOO_DB_USER:-odoo}
+      PASSWORD: ${ODOO_DB_PASSWORD:-odoo}
+    command: >
+      odoo
+      --db_host=odoo_postgres
+      --db_user=${ODOO_DB_USER:-odoo}
+      --db_password=${ODOO_DB_PASSWORD:-odoo}
+      --database=${ODOO_DB_NAME:-odoo}
+      --db-filter=^${ODOO_DB_NAME:-odoo}$$
+      --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons
+      --init=vewport_digital_signage
+      --without-demo=True
+      --proxy-mode
+      --gevent-port=8072
+      --no-database-list
+    ports:
+      - "${ODOO_PORT:-8069}:8069"
+      - "${ODOO_GEVENT_PORT:-8072}:8072"
+    volumes:
+      # Mount the addon source live. Changes need a container restart
+      # to pick up because Odoo loads Python modules at boot.
+      - ./apps/odoo/vewport_digital_signage:/mnt/extra-addons/vewport_digital_signage:cached
+      # Persist Odoo's filestore + sessions across restarts.
+      - odoo_data:/var/lib/odoo
+      # Tiny odoo.conf — only carries `admin_passwd`, which Odoo 19
+      # made a FileOnlyOption (no longer accepts --admin-passwd on the
+      # CLI). Without this mount, the master password defaults to a
+      # random value Odoo logs on first boot, which makes the database
+      # manager UI uselessly opaque.
+      - ./docker/odoo-test.conf:/etc/odoo/odoo.conf:ro
+    healthcheck:
+      # /web/login responds 200 once Odoo's WSGI worker is up AND
+      # the DB has been initialised (otherwise it 500s on the first
+      # `ir_translation` lookup). Uses curl because the odoo:19 base
+      # image doesn't ship wget.
+      test: ["CMD-SHELL", "curl -fsS --max-time 2 http://localhost:8069/web/login >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18  # ~3 min for the slow first-boot module install
+      start_period: 30s
+    depends_on:
+      odoo_postgres:
+        condition: service_healthy
+      # Soft dep on the api so Odoo can sync screens on first page load.
+      api:
+        condition: service_started
+
+volumes:
+  odoo_postgres_data:
+  odoo_data:

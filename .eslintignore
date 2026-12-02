@@ -1,0 +1,15 @@
+# ESLint ignore — the standalone ignore file (mirrors the ignorePatterns in
+# .eslintrc.json so the exclusion list is discoverable as a real file). See
+# docs/IGNORE_AND_TOOLING.md.
+node_modules/
+**/dist/
+**/build/
+**/.next/
+**/.turbo/
+**/out/
+**/coverage/
+**/*.d.ts
+
+# Generated / synced content
+apps/web/src/content/user-guide/
+apps/marketing/src/content/user-guide/

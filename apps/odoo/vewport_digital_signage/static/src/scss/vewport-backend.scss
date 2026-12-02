@@ -1,0 +1,303 @@
+// ============================================================
+// vewport-backend.scss — re-skin ONLY the Vewport
+// addon's own views (Digital Signage > Screens kanban/list/form
+// + the settings block under General Settings > Digital Signage).
+//
+// Scope rules:
+//
+//   1. NEVER touch global Odoo chrome (top navbar, app switcher,
+//      breadcrumb, control panel, button defaults, form/list
+//      defaults). Other Odoo modules (Settings, Apps, Mail, etc.)
+//      must keep looking like stock Odoo.
+//
+//   2. EVERY rule below must be either:
+//        a) prefixed with `.o_vewport_app` (a class we add
+//           to our own kanban/list/form view roots in
+//           views/signage_screen_views.xml), or
+//        b) keyed off a class that only renders inside our
+//           addon (e.g. `.sc-status-pill`,
+//           `.app_settings_block[data-string='Digital Signage']`).
+//
+//      Only style classes this addon actually EMITS. The list view's
+//      `decoration-*` attributes do not produce addon-specific classes:
+//      Odoo maps them to Bootstrap's `text-success` / `text-warning` /
+//      `text-muted` / `text-danger` (web/static/src/views/utils.js,
+//      `getClassNameFromDecoration`). A `.o_vewport_status_*` ruleset
+//      lived here for exactly that misreading and matched nothing.
+//
+//   3. CSS variables are declared on `.o_vewport_app` ONLY —
+//      not on `:root`. Otherwise they would leak into Bootstrap's
+//      tokens for the whole page.
+//
+// Tokens mirror apps/web/src/styles/globals.css 1:1 so a brand
+// change there only needs a copy-over here.
+// ============================================================
+
+// ============================================================
+// 1. WEB FONTS — intentionally NOT loading custom Inter / Space
+//    Grotesk / JetBrains Mono via @import.
+//
+//    Why: Odoo's SCSS bundler concatenates statements on a single
+//    line. The Google Fonts URL contains semicolons inside the
+//    `wght@400;500;600` weight selector, which the bundler treats
+//    as statement terminators — the @import URL gets shredded
+//    across multiple lines and the browser then refuses to parse
+//    the rest of the bundle (every later rule fails to apply).
+//    That broke ALL of Odoo, not just our addon.
+//
+//    The system font stack below ('Inter', system-ui, ...) falls
+//    back to Inter when the operator's machine has it (most do
+//    on macOS / modern Linux / Windows 11) and to the platform's
+//    UI font otherwise. Good enough for parity. If we ever need
+//    pixel-exact font matching, ship the font files inside
+//    static/src/fonts/ and reference them via a `<link>` injected
+//    into <head> from an inherited qweb template — never @import.
+// ============================================================
+
+// ============================================================
+// 2. SCOPED TOKENS + TYPOGRAPHY
+//    Everything from here lives under `.o_vewport_app`,
+//    which we add to the kanban/list/form view roots in our XML.
+// ============================================================
+
+.o_vewport_app {
+  // — Tokens (mirror apps/web/src/styles/globals.css) —
+  --sc-hue-brand: 263;
+  --sc-hue-success: 152;
+  --sc-hue-warning: 78;
+  --sc-hue-error: 25;
+  --sc-hue-neutral: 263;
+
+  --sc-surface-base: oklch(11% 0.008 var(--sc-hue-neutral));
+  --sc-surface-1:    oklch(17% 0.010 var(--sc-hue-neutral));
+  --sc-surface-2:    oklch(24% 0.012 var(--sc-hue-neutral));
+  --sc-surface-3:    oklch(34% 0.014 var(--sc-hue-neutral));
+
+  --sc-text-1: oklch(98% 0.005 var(--sc-hue-neutral));
+  --sc-text-2: oklch(80% 0.015 var(--sc-hue-neutral));
+  --sc-text-3: oklch(68% 0.018 var(--sc-hue-neutral));
+  --sc-text-on-brand: oklch(98% 0.005 0);
+
+  --sc-border-1: oklch(24% 0.012 var(--sc-hue-neutral));
+  --sc-border-2: oklch(34% 0.014 var(--sc-hue-neutral));
+
+  --sc-accent:        oklch(62% 0.210 var(--sc-hue-brand));
+  --sc-accent-strong: oklch(54% 0.220 var(--sc-hue-brand));
+  --sc-accent-soft:   color-mix(in oklch, oklch(62% 0.210 var(--sc-hue-brand)) 14%, transparent);
+
+  --sc-success: oklch(70% 0.180 var(--sc-hue-success));
+  --sc-warning: oklch(75% 0.165 var(--sc-hue-warning));
+  --sc-error:   oklch(70% 0.215 var(--sc-hue-error));
+
+  --sc-radius-md: 0.5rem;
+  --sc-radius-lg: 0.75rem;
+
+  // Typography — applies inside our views only
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--sc-text-1);
+  background: var(--sc-surface-base);
+
+  h1, h2, h3, h4, h5, h6,
+  .o_horizontal_separator {
+    font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+    letter-spacing: -0.01em;
+  }
+
+  // ============================================================
+  // 3. KANBAN — card grid that mirrors the dashboard
+  // ============================================================
+
+  &.o_kanban_view,
+  .o_kanban_view {
+    background: var(--sc-surface-base);
+    padding: 1rem;
+
+    .o_kanban_record {
+      background: var(--sc-surface-1);
+      border: 1px solid var(--sc-border-1);
+      border-radius: var(--sc-radius-lg);
+      box-shadow: 0 1px 2px oklch(0% 0 0 / 12%);
+      transition: border-color 120ms ease, transform 120ms ease;
+      padding: 1rem;
+      color: var(--sc-text-1);
+
+      &:hover {
+        border-color: var(--sc-accent);
+        transform: translateY(-1px);
+      }
+
+      .o_kanban_record_title strong {
+        color: var(--sc-text-1);
+        font-weight: 600;
+        font-size: 0.9375rem;
+      }
+
+      .o_kanban_record_subtitle,
+      .text-muted {
+        color: var(--sc-text-3) !important;
+        font-size: 0.8125rem;
+      }
+    }
+  }
+
+  // ============================================================
+  // 4. LIST view — clean table, uppercase header, hover row
+  // ============================================================
+
+  &.o_list_view,
+  .o_list_view {
+    background: var(--sc-surface-base);
+
+    .o_list_table {
+      background: var(--sc-surface-1);
+      border-collapse: separate;
+      border-spacing: 0;
+      border-radius: var(--sc-radius-lg);
+      overflow: hidden;
+      border: 1px solid var(--sc-border-1);
+
+      thead {
+        background: var(--sc-surface-2);
+        th {
+          color: var(--sc-text-3);
+          font-size: 0.6875rem;
+          font-weight: 600;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+          border-bottom: 1px solid var(--sc-border-1);
+          padding: 0.625rem 0.875rem;
+        }
+      }
+
+      tbody tr {
+        border-bottom: 1px solid var(--sc-border-1);
+        transition: background-color 100ms ease;
+
+        &:hover { background: var(--sc-surface-2); }
+        &:last-child { border-bottom: none; }
+
+        td {
+          color: var(--sc-text-1);
+          padding: 0.625rem 0.875rem;
+          font-size: 0.875rem;
+          border-top: none;
+        }
+      }
+    }
+  }
+
+  // ============================================================
+  // 5. FORM — sheet card, dark inputs, focus ring
+  // ============================================================
+
+  &.o_form_view,
+  .o_form_view {
+    background: var(--sc-surface-base);
+
+    .o_form_sheet_bg { background: var(--sc-surface-base); padding: 1.25rem; }
+
+    .o_form_sheet {
+      background: var(--sc-surface-1);
+      border: 1px solid var(--sc-border-1);
+      border-radius: var(--sc-radius-lg);
+      box-shadow: 0 1px 3px oklch(0% 0 0 / 20%);
+      padding: 1.5rem;
+    }
+
+    .o_form_label {
+      color: var(--sc-text-2);
+      font-size: 0.8125rem;
+      font-weight: 500;
+    }
+
+    .o_field_widget input,
+    .o_field_widget textarea,
+    .o_field_widget select {
+      background: var(--sc-surface-2);
+      border: 1px solid var(--sc-border-1);
+      border-radius: var(--sc-radius-md);
+      color: var(--sc-text-1);
+      font-size: 0.875rem;
+      padding: 0.5rem 0.75rem;
+
+      &:focus {
+        border-color: var(--sc-accent);
+        box-shadow: 0 0 0 3px var(--sc-accent-soft);
+        outline: none;
+      }
+
+      &[readonly], &:disabled {
+        background: var(--sc-surface-1);
+        color: var(--sc-text-2);
+      }
+    }
+
+    .o_statusbar_status .btn {
+      border-radius: 999px;
+      font-size: 0.75rem;
+      padding: 0.25rem 0.75rem;
+    }
+
+    // Highlight buttons (header "Sync from Vewport" etc.)
+    .o_form_statusbar button.oe_highlight,
+    button.oe_highlight {
+      background: var(--sc-accent);
+      border-color: var(--sc-accent);
+      color: var(--sc-text-on-brand);
+
+      &:hover {
+        background: var(--sc-accent-strong);
+        border-color: var(--sc-accent-strong);
+      }
+    }
+  }
+}
+
+// ============================================================
+// 6. STATUS pill component — used inside our kanban template.
+//    Class-scoped (`.sc-status-pill`) so it never touches anything
+//    that doesn't explicitly opt in.
+// ============================================================
+
+.sc-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: oklch(24% 0.012 263);
+
+  &::before {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  &.sc-status-online   { color: oklch(70% 0.180 152); }
+  &.sc-status-offline  { color: oklch(68% 0.018 263); }
+  &.sc-status-pairing  { color: oklch(75% 0.165 78); }
+  &.sc-status-error    { color: oklch(70% 0.215 25); }
+}
+
+// ============================================================
+// 7. SETTINGS PAGE — only our own block under General Settings.
+//    Already attribute-scoped to data-string='Digital Signage'
+//    so it never bleeds into other modules' settings sections.
+// ============================================================
+
+.app_settings_block[data-string='Digital Signage'] {
+  .o_setting_box {
+    background: oklch(17% 0.010 263);
+    border: 1px solid oklch(24% 0.012 263);
+    border-radius: 0.75rem;
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+    color: oklch(98% 0.005 263);
+  }
+}

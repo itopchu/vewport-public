@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="Vewport">
+  <title>Vewport</title>
+  <!-- Flat single-fill variant for tiny sizes, print, one-color contexts.
+       Fill = brand-600 (#265fe0). -->
+  <rect width="48" height="48" rx="12" fill="#265fe0"/>
+  <path d="M14 17 24 33 34 17" fill="none" stroke="#ffffff" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

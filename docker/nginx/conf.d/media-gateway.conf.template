@@ -1,0 +1,309 @@
+# ============================================================
+# Vewport — media-gateway nginx config template
+#
+# Processed at container start by the entrypoint:
+#   envsubst '${STORAGE_BUCKET} ${MEDIA_MAX_UPLOAD_BODY_BYTES}' < media-gateway.conf.template \
+#     > media-gateway.conf
+#
+# Only the validated bucket/body limit are substituted. Secrets are read by
+# njs from the worker environment and never rendered into the nginx config.
+#
+# Token scheme — v1 (no-expiry secure_link):
+#   URL:   https://cdn.vewport.com/m/<token>/<key>
+#   token: base64url( MD5( "<key>:0<MEDIA_URL_SECRET>" ) )  [no padding]
+#   epoch: hardcoded 0 for v1; bump per-object to revoke (see plan doc)
+#
+# secure_link behavior (nginx 1.1.0+, built-in module):
+#   $secure_link = "1"  → hash matches, no expiry in this form
+#   $secure_link = ""   → hash mismatch or token absent
+#   $secure_link = "0"  → only in the with-expiry form (not used here)
+#   We gate with: if ($secure_link != "1") { return 403; }
+# ============================================================
+
+js_import privateOrigin from /etc/nginx/vewport/private-s3-origin.js;
+js_set $media_url_secret privateOrigin.mediaSecret;
+js_set $s3_object_uri privateOrigin.objectUri;
+js_set $s3_signed_headers privateOrigin.signedHeaders;
+js_set $s3_authorization privateOrigin.authorization;
+js_set $s3_amz_date privateOrigin.amzDate;
+js_set $s3_payload_hash privateOrigin.payloadHash;
+js_set $s3_origin_host privateOrigin.host;
+js_set $s3_origin_name privateOrigin.serverName;
+js_set $s3_origin privateOrigin.origin;
+js_set $s3_bucket_origin privateOrigin.bucketOrigin;
+js_set $s3_path_style privateOrigin.style;
+js_set $s3_session_token privateOrigin.sessionToken;
+js_set $widget_bucket_read_denied privateOrigin.bucketReadDenied;
+
+map $upstream_status $media_read_cache_control {
+    default "private, no-store";
+    200 "public, max-age=31536000, immutable";
+    206 "public, max-age=31536000, immutable";
+    304 "public, max-age=31536000, immutable";
+}
+
+# A ZIP asset filename can never choose this profile: runtime/ is outside the
+# customer assets/ namespace, and only the platform preparer writes this key.
+# Map the token-authenticated storage key, not a caller header/query parameter.
+map $mkey $widget_delivery_csp {
+    default "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors https:";
+    "~^org/[A-Za-z0-9_-]+/widget-plugins/[0-9a-f-]{36}/runtime/isolated-v1\\.html$" "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src blob:; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors https:";
+}
+
+# Legacy/raw widget documents must not remain executable through saved /m/ URLs.
+# New runtimes are self-contained; none of their customer assets need a GET.
+# Keep the original ZIP downloadable for recovery. Files/metadata are not deleted.
+# Previously cached responses still require coordinated CDN/player invalidation.
+map $mkey $widget_legacy_asset {
+    default 0;
+    "~^org/[A-Za-z0-9_-]+/widget-plugins/[0-9a-f-]{36}/runtime/isolated-v1\\.html$" 0;
+    "~^org/[A-Za-z0-9_-]+/widget-plugins/[^/]+/bundle\\.zip$" 0;
+    ~^org/[A-Za-z0-9_-]+/widget-plugins/ 1;
+}
+
+# A previously issued bucket presign must not bypass the executable-widget gate.
+# Writes still reach MinIO for SigV4 validation; ZIP recovery reads remain valid.
+# The njs predicate uses the configured bucket, with the same normalized-key
+# widget rule for bundled and external S3. Only ZIP recovery may use bucket GET.
+
+server {
+    listen 8080;
+    server_name _;
+
+    # Request diagnostics must never record capability URLs or presign queries.
+    access_log off;
+    error_log /dev/null crit;
+
+    # ---- Runtime DNS resolver (Docker embedded DNS) ---------------
+    # The proxy_pass below interpolates $mkey (a variable), which forces
+    # nginx into RUNTIME hostname resolution for the whole upstream URL.
+    # Without a resolver nginx can't resolve "minio" at request time and
+    # returns 502. 127.0.0.11 is Docker's embedded DNS; ipv6=off avoids a
+    # spurious AAAA lookup that slows the first request.
+    resolver 127.0.0.11 valid=30s ipv6=off;
+
+    # ---- Healthcheck (Docker + load balancer probe) ---------------
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # ---- Media delivery: /m/<token>/<key> -------------------------
+    #
+    # The regex captures:
+    #   $token — the base64url MD5 hash in the URL path
+    #   $mkey  — the full object key (may contain slashes)
+    #
+    # secure_link directive: sets $secure_link from the captured $token.
+    # secure_link_md5 directive: the string nginx hashes and compares.
+    #   nginx computes base64url(MD5("<mkey>:0<secret>")) and checks
+    #   it against $token. Epoch is the literal character "0" for v1.
+    #
+    # IMPORTANT: secure_link and secure_link_md5 must appear in the
+    # same location block. The $secure_link variable is populated after
+    # nginx evaluates secure_link_md5 — use it in the if() below.
+    location ~ ^/m/(?<token>[^/]+)/(?<mkey>.+)$ {
+
+        # ---- CORS preflight (hls.js cross-origin XHR) --------------
+        # hls.js on play.vewport.com fetches manifests/segments from
+        # cdn.vewport.com via XHR — a cross-origin CORS request that may
+        # preflight. Answer OPTIONS here (204, no proxying) so CORS never
+        # depends on MinIO's CORS config surviving the 1y edge cache.
+        # Wildcard origin is CORRECT: the /m/ token is the credential
+        # (self-authenticating capability URL) — there is no cookie/auth
+        # ambient state for a foreign origin to ride on.
+        if ($request_method = OPTIONS) {
+            add_header Access-Control-Allow-Origin "*" always;
+            add_header Access-Control-Allow-Methods "GET, HEAD, OPTIONS" always;
+            add_header Access-Control-Allow-Headers "Range, If-Range, If-None-Match, If-Modified-Since" always;
+            add_header Access-Control-Max-Age 86400 always;
+            return 204;
+        }
+
+        # Feed the token from the URL path into the secure_link validator.
+        secure_link $token;
+
+        # The string to hash: "<key>:0<secret>"
+        # "0" is the epoch (v1 hardcoded; increment per-object to revoke).
+        # nginx computes: base64url(MD5(this string)) and checks == $token.
+        secure_link_md5 "$mkey:0$media_url_secret";
+
+        # Reject any request where the token does not match.
+        # $secure_link = ""  → mismatch (bad or missing token)
+        # $secure_link = "1" → valid
+        # (no "0"/expired case in the no-expiry form)
+        if ($secure_link != "1") {
+            return 403 "Forbidden\n";
+        }
+
+        # A read token must never become authority for a signed origin write.
+        if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+
+        # Run after capability verification so an invalid token is always 403.
+        if ($widget_legacy_asset) {
+            return 410 "Widget re-import required\n";
+        }
+
+        # Sign only this encoded object GET/HEAD. Client query parameters never
+        # select S3 subresources (ACL/list/version/etc.) with server credentials.
+        proxy_pass $s3_origin$s3_object_uri;
+
+        proxy_http_version 1.1;
+
+        proxy_pass_request_headers off;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Host $s3_origin_host;
+        proxy_set_header Authorization $s3_authorization;
+        proxy_set_header X-Amz-Date $s3_amz_date;
+        proxy_set_header X-Amz-Content-Sha256 $s3_payload_hash;
+        proxy_set_header X-Amz-Security-Token $s3_session_token;
+        proxy_ssl_server_name on;
+        proxy_ssl_name $s3_origin_name;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+
+        # Pass byte-range headers so video seeks work.
+        proxy_set_header Range       $http_range;
+        proxy_set_header If-Range    $http_if_range;
+        proxy_set_header If-None-Match $http_if_none_match;
+        proxy_set_header If-Modified-Since $http_if_modified_since;
+
+        # ---- Response header hygiene ------------------------------
+        # Strip MinIO's S3 signature headers — they are an internal
+        # implementation detail and must not leak to Cloudflare or clients.
+        proxy_hide_header X-Amz-Request-Id;
+        proxy_hide_header X-Amz-Id-2;
+        proxy_hide_header X-Amz-Bucket-Region;
+        proxy_hide_header X-Amz-Server-Side-Encryption;
+        proxy_hide_header X-Amz-Version-Id;
+        proxy_hide_header Set-Cookie;
+        proxy_hide_header Server;
+
+        # ---- CORS (actual GET/HEAD responses) ----------------------
+        # THIS location is the CORS authority for /m/ — hide whatever CORS
+        # headers MinIO may emit (a duplicated Access-Control-Allow-Origin
+        # is rejected by browsers) and set the wildcard ourselves, so the
+        # header is deterministic and survives the 1y edge cache. See the
+        # OPTIONS handler above for why "*" is correct here.
+        proxy_hide_header Access-Control-Allow-Origin;
+        proxy_hide_header Access-Control-Allow-Methods;
+        proxy_hide_header Access-Control-Allow-Headers;
+        proxy_hide_header Access-Control-Expose-Headers;
+        add_header Access-Control-Allow-Origin "*" always;
+        add_header Access-Control-Expose-Headers "Content-Length, Content-Range, Accept-Ranges, ETag, Last-Modified" always;
+
+        # ---- Widget document profiles (ADR 183 / SECURITY.md I-36) ----------
+        # Customer assets retain frame-src 'none'. Only a platform-owned runtime
+        # can create the opaque blob child. Its parent frame-src also governs
+        # child navigations; connect-src alone does not contain self-navigation.
+        # Embedded iframe CSP remains best-effort; gateway + early meta agree.
+        proxy_hide_header Content-Security-Policy;
+        add_header Content-Security-Policy $widget_delivery_csp always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy no-referrer always;
+
+        # ---- Cache headers (Cloudflare edge + browser) ------------
+        # "immutable" tells browsers the content never changes at this
+        # URL. The token encodes the secret, so a different version of
+        # the file will use a different token URL (or bumped epoch).
+        # Cloudflare will cache on the stable /m/<token>/<key> path.
+        #
+        # Purge contract (why max-age=1y is safe): MediaService.remove()
+        # fires CdnPurgeService.purge(<key>) for every removed storage key
+        # (Cloudflare zone purge when CDN_PROVIDER=cloudflare; Bunny; noop
+        # fallback logs-and-skips), and BlobGcSweepService purges reclaimed
+        # blob keys the same way — so a deleted object never outlives its
+        # origin at the edge. In token mode the purge covers BOTH public
+        # URL forms of a key — https://<zone>/<key> AND the /m/<token>/<key>
+        # form this location serves (see CdnPurgeService.urlFormsFor) —
+        # otherwise the 1y edge copy at /m/ would outlive the delete.
+        # Storage keys are content-addressed and never
+        # rewritten in place, so a live key's bytes genuinely are immutable.
+        # This template change takes effect at the next prod deploy
+        # (envsubst re-renders the config at container start).
+        # "always" ensures the header is set even for proxied 206/304
+        # responses.
+        add_header Cache-Control $media_read_cache_control always;
+
+        # Pass through content metadata headers from MinIO.
+        # nginx proxy_pass already forwards these by default; the
+        # explicit list documents intent and survives future proxy_hide
+        # additions above.
+        proxy_pass_header Content-Type;
+        proxy_pass_header Content-Length;
+        proxy_pass_header Accept-Ranges;
+        proxy_pass_header ETag;
+        proxy_pass_header Last-Modified;
+
+        # Don't buffer media responses — stream bytes directly to the
+        # client so video playback doesn't stall waiting for the full
+        # file to buffer into nginx's disk.
+        proxy_buffering off;
+
+        # ---- Timeouts for large media files -----------------------
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+    }
+
+    # ---- Presigned bucket ops: uploads + signed reads -------------
+    #
+    # Browser→bucket presigned ops — media upload, preview-recording upload +
+    # multipart parts + playback/download, screen snapshots — hit
+    # cdn.vewport.com/signagecraft/<key>?X-Amz-… . Proxy them to internal MinIO,
+    # which VALIDATES the X-Amz signature itself and emits CORS itself.
+    #
+    # PRIVACY (de-exposed bucket): an UNSIGNED GET/HEAD (no X-Amz-Signature) is
+    # refused, so the bucket is never publicly readable through this path —
+    # cacheable public delivery is ONLY the token /m/ path above. Signed reads,
+    # writes (PUT/POST), DELETE, and the CORS preflight (OPTIONS) pass through.
+    #
+    # HOST: an S3 SigV4 presign signs the PUBLIC host (cdn.vewport.com), so we
+    # forward the original Host ($http_host). Rewriting it to minio:9000 (as the
+    # /m/ path does — that path has no signature) would make MinIO recompute a
+    # different signature and 403 every presigned request.
+    location ^~ /${STORAGE_BUCKET}/ {
+        set $deny_unsigned 0;
+        if ($request_method ~* ^(GET|HEAD)$) { set $deny_unsigned 1; }
+        if ($args ~ "X-Amz-Signature=") { set $deny_unsigned 0; }
+        if ($deny_unsigned) { return 403 "Forbidden\n"; }
+
+        if ($widget_bucket_read_denied) { return 403 "Widget token gateway required\n"; }
+
+        # Virtual-host external providers use their direct provider presigns.
+        # This bucket-path compatibility route applies only to path-style URLs.
+        if ($s3_path_style = "0") { return 404; }
+        proxy_pass $s3_bucket_origin$request_uri;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+
+        # Large media uploads + streamed bodies (no buffering to disk).
+        client_max_body_size ${MEDIA_MAX_UPLOAD_BODY_BYTES};
+        proxy_request_buffering off;
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+        proxy_ssl_server_name on;
+        proxy_ssl_name $s3_origin_name;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+
+        # Range passthrough for signed video reads (recording playback).
+        proxy_set_header Range       $http_range;
+        proxy_set_header If-Range    $http_if_range;
+        # MinIO emits the S3 + CORS response headers itself — do NOT strip them.
+
+        # NEVER edge-cache presigned/bucket ops: they are per-request and
+        # short-lived, and ONLY the token /m/ path should be CDN-cached. This
+        # also prevents a stale PUBLIC copy from lingering at the edge if the
+        # bucket is ever briefly served direct (e.g. during a rollback window).
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control "private, no-store" always;
+    }
+
+    # ---- Catch-all: reject anything not matched above -------------
+    location / {
+        return 404 "Not found\n";
+    }
+}

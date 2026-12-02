@@ -1,0 +1,146 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+.next/
+.next-*/
+.turbo/
+out/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python (Odoo modules)
+__pycache__/
+*.pyc
+
+# Docker volumes (local dev)
+postgres_data/
+redis_data/
+minio_data/
+
+# Test
+coverage/
+.nyc_output/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Misc
+*.tsbuildinfo
+
+# Tool scratch (Playwright MCP traces, ad-hoc reads)
+.playwright-mcp/
+.tmp-read/
+/.agent_cache.json
+
+# Local-only build & QA artifacts — Lighthouse reports, verification
+# screenshots, profiling dumps. One canonical home; see .artifacts/README.md.
+# The README is force-tracked so the convention survives `git clean`.
+/.artifacts/*
+!/.artifacts/README.md
+
+# Safety net: any ad-hoc screenshot still dropped at the repo root instead of
+# .artifacts/screenshots/. Root-scoped so committed assets under apps/*/public,
+# design/, and docs/ are never ignored. Prefer .artifacts/screenshots/.
+/*.png
+
+# Playwright test-results output (committed by accident in the past)
+test-results/
+apps/*/test-results/
+
+# Load-test artefacts (produced by seed-fixtures.mjs — contains live JWTs)
+scripts/load-test/fixtures.json
+scripts/load-test/dry-run-*.log
+scripts/load-test/dry-run-*.json
+
+# Phase 8.1 Track C — auto-generated webm fixture (regenerated on first run)
+apps/web/tests/fixtures/recording-sample.webm
+
+# Lighthouse output now lives under /.artifacts/lighthouse/ (above). These
+# legacy top-level dirs stay ignored for back-compat with old env overrides.
+.lighthouse-*/
+.unlighthouse/
+
+# Claude Code session state (per-clone, never shared)
+.claude/
+.claude-flow/
+
+# ── Pre-push hygiene (2026-06-19): internal QA scratch + credential defense-in-depth ──
+# Internal QA working material (raw bug notes + tester feedback + screenshots) — never push.
+testing-feedback/
+# Internal strategy/research scratch (not product content).
+docs/research/competitive-analysis-2026-06.md
+plans/beat-optisigns-2026-06.md
+# Credentials / keys / DB dumps — defense-in-depth (none tracked today; prevents future accidents).
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.keystore
+*.jks
+id_rsa*
+id_ed25519*
+*.cloudflared
+*-dump.sql
+*.dump
+docs/ODOO_PACKAGE_PLAN.md
+# Internal-strategy specs excluded from push (2026-06-19; kept on disk, untracked).
+docs/BILLING_MODEL.md
+docs/VERTICAL_DEPTH_PLAN.md
+docs/deploy/BILLING_GOLIVE.md
+docs/proposals/media-folders-content-addressed-storage.md
+# ── Pre-push hygiene (2026-06-21): more internal scratch + non-product docs ──
+# Internal "do it later" backlog — working memory, not product content.
+TO-DO-WHEN-READY/
+# Odoo packaging/licensing feasibility scratch (internal strategy, not product docs).
+docs/ODOO_NATIVE_FEASIBILITY.md
+docs/ODOO_SELFHOST_LICENSING.md
+# Ad-hoc marketing/QA screenshots dropped at repo root (jpeg companions to /*.png).
+/*.jpeg
+/*.jpg
+# Third-party design mockups (Google-Stitch etc.) — reference material only, never product content.
+inspirations/
+# Graphify knowledge-graph output (generated; graph.json is ~18 MB). Regenerate with /graphify.
+graphify-out/
+
+# Pre-build blueprint docs (removed 2026-07-30). They were inert (no frontmatter, not
+# in .claude/skills/, 0 inbound refs) and actively wrong — gsap.md documented a dependency
+# that never existed, testing.md prescribed jest where vitest ships, tailwind-design-system.md
+# told you to hand-edit the GENERATED globals.css. Deleted once before and restored by a
+# checkout on 2026-07-21; ignored so that cannot happen again. History: git log -- skills/
+skills/
+
+# Public export: never add private documentation, account data or histories.
+*.[mM][dD]
+*.[mM][dD][xX]
+*.[mM][aA][rR][kK][dD][oO][wW][nN]
+/docs/*
+!/docs/RELEASE_CHECKLIST.txt
+/plans/
+/apps/api/uploads/
+**/.env*
+*.sql
+*.sqlite
+*.db
+*.dump
+*.bak
+*.jsonl

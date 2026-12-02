@@ -1,0 +1,44 @@
+{
+  "extends": ["next/core-web-vitals"],
+  "rules": {
+    "@typescript-eslint/no-explicit-any": "error",
+    "@typescript-eslint/no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }],
+    "react/no-unescaped-entities": "off"
+  },
+  "overrides": [
+    {
+      "files": ["src/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-syntax": [
+          "error",
+          {
+            "selector": "Literal[value=/^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/]",
+            "message": "No raw hex colors in components — use a semantic token (var(--surface-*/--text-*/--accent…) or the mapped Tailwind class). See docs/UI_DESIGN_SYSTEM.md. If this is legitimate non-theme color (brand mark, QR code, designer element/tool color, OAuth provider logo), exempt the file here AND in scripts/design/check-conventions.mjs."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/designer/**",
+        "src/components/compositions/editor/**",
+        "src/components/video-walls/editor/**",
+        "src/hooks/useAlignmentGuides.ts",
+        "src/components/brand/vewport-mark.tsx",
+        "src/components/screens/PairingCodeView.tsx",
+        "src/components/settings/TwoFactorSettingsCard.tsx",
+        "src/app/(admin)/admin/setup-2fa/page.tsx",
+        "src/components/auth/FederatedAuthButtons.tsx",
+        "src/components/kiosk/KioskAppDialog.tsx",
+        "src/app/layout.tsx",
+        "**/dev/**",
+        "**/__tests__/**",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.spec.ts",
+        "**/*.spec.tsx"
+      ],
+      "rules": { "no-restricted-syntax": "off" }
+    }
+  ]
+}

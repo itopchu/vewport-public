@@ -1,0 +1,71 @@
+# ============================================================
+# Vewport — line-ending + diff hygiene rules
+#
+# Why this file exists: Windows contributors check the repo out
+# with autocrlf enabled, which flips LF to CRLF in their working
+# tree. Shell scripts and Makefiles with CRLF break on Linux
+# ("/usr/bin/env bash^M: bad interpreter"). This file forces LF
+# for everything that is executed by a Linux interpreter, regardless
+# of the contributor's local git config.
+#
+# Run after first checkout (or after editing this file):
+#   git add --renormalize .
+# to retroactively normalize already-tracked files.
+# ============================================================
+
+# Default: let git detect text vs. binary, normalize text to LF in repo.
+* text=auto eol=lf
+
+# Anything executed by a Linux shell / make / docker MUST stay LF.
+*.sh        text eol=lf
+*.bash      text eol=lf
+Makefile    text eol=lf
+makefile    text eol=lf
+*.mk        text eol=lf
+Dockerfile  text eol=lf
+*.dockerfile text eol=lf
+docker-compose*.yml text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+*.conf      text eol=lf
+*.toml      text eol=lf
+
+# Python (Odoo addon, helper scripts) — Linux line endings.
+*.py        text eol=lf
+
+# Source code — LF everywhere so diffs are clean across platforms.
+*.ts        text eol=lf
+*.tsx       text eol=lf
+*.js        text eol=lf
+*.jsx       text eol=lf
+*.mjs       text eol=lf
+*.cjs       text eol=lf
+*.json      text eol=lf
+*.css       text eol=lf
+*.scss      text eol=lf
+*.html      text eol=lf
+*.md        text eol=lf
+
+# Windows-only files — keep CRLF so Notepad opens them correctly.
+*.bat       text eol=crlf
+*.cmd       text eol=crlf
+*.ps1       text eol=crlf
+
+# Binary assets — never normalize, never diff.
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.gif       binary
+*.webp      binary
+*.ico       binary
+*.svg       text eol=lf
+*.woff      binary
+*.woff2     binary
+*.ttf       binary
+*.otf       binary
+*.mp4       binary
+*.webm      binary
+*.zip       binary
+*.tar.gz    binary
+*.tgz       binary
+*.pdf       binary

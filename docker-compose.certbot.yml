@@ -1,0 +1,20 @@
+# Layer after docker-compose.prod.yml, using the SAME project identity.
+# No operation is scheduled or started by a normal `up -d`.
+# The default help command makes even an explicit maintenance-profile start inert.
+services:
+  certbot:
+    image: certbot/certbot:latest
+    profiles: ["maintenance"]
+    restart: "no"
+    command: ["--help"]
+    ports:
+      - "80:80"
+    volumes:
+      - letsencrypt_certs:/etc/letsencrypt
+      - letsencrypt_webroot:/var/www/certbot
+
+# These are the existing production logical volumes. Do not add `name:` or
+# `external:` mappings: Compose must resolve them in the selected project.
+volumes:
+  letsencrypt_certs:
+  letsencrypt_webroot:

@@ -1,0 +1,51 @@
+# Rendered only for an explicitly configured APP_DOMAIN, PLAYER_DOMAIN or
+# MEDIA_DOMAIN. The entrypoint validates the hostname and selects the upstream.
+server {
+    listen 80;
+    server_name ${FRONTEND_DOMAIN};
+
+    if ($host != "${FRONTEND_DOMAIN}") { return 421; }
+    if ($http_host !~* "${FRONTEND_HTTP_HOST_PATTERN}") { return 421; }
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        try_files $uri =404;
+    }
+    location / {
+        return 301 https://${FRONTEND_AUTHORITY}$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    server_name ${FRONTEND_DOMAIN};
+
+    # Reject a different Host even when TLS SNI selected this virtual server.
+    # In particular, an app origin cannot become the privileged admin host.
+    if ($host != "${FRONTEND_DOMAIN}") { return 421; }
+    if ($http_host !~* "${FRONTEND_HOST_PATTERN}") { return 421; }
+
+    ssl_certificate /etc/letsencrypt/live/${FRONTEND_DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${FRONTEND_DOMAIN}/privkey.pem;
+    include /etc/nginx/snippets/tls-options.conf;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options nosniff always;
+
+    location / {
+        proxy_pass http://${FRONTEND_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host "${FRONTEND_AUTHORITY}";
+        proxy_set_header X-Forwarded-Host "${FRONTEND_AUTHORITY}";
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        client_max_body_size ${FRONTEND_BODY_LIMIT};
+        proxy_connect_timeout 5s;
+        proxy_read_timeout ${FRONTEND_IO_TIMEOUT};
+        proxy_send_timeout ${FRONTEND_IO_TIMEOUT};
+    }
+}

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Vewport — Logo Concepts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#06070a; --surface:#111418; --surface2:#171b21;
+    --line:#23272f; --ink1:#f7f8fb; --ink2:#aab2c0; --ink3:#6b7280;
+    --blue700:#1c4bb4; --blue600:#265fe0; --blue500:#407dff; --blue400:#649aff; --blue300:#95bdff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--bg); color:var(--ink1);
+    font-family:'Inter',system-ui,sans-serif; -webkit-font-smoothing:antialiased;
+    padding:48px 40px 80px;
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+  h1{font-family:'Space Grotesk';font-weight:700;font-size:30px;letter-spacing:-.02em;margin:0 0 6px}
+  .sub{color:var(--ink2);font-size:14px;margin:0 0 8px;max-width:760px;line-height:1.5}
+  .palette{display:flex;gap:8px;margin:18px 0 36px;flex-wrap:wrap}
+  .sw{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--ink2);background:var(--surface);border:1px solid var(--line);padding:6px 10px 6px 6px;border-radius:8px}
+  .sw i{width:18px;height:18px;border-radius:5px;display:block}
+
+  .concept{border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,#0c0e12,#0a0b0f);margin-bottom:26px;overflow:hidden}
+  .chead{display:flex;align-items:baseline;gap:12px;padding:20px 24px 0}
+  .chead .tag{font-family:'Space Grotesk';font-weight:700;font-size:13px;color:var(--blue400);letter-spacing:.04em}
+  .chead h2{font-family:'Space Grotesk';font-weight:600;font-size:20px;letter-spacing:-.01em;margin:0}
+  .chead p{margin:0;color:var(--ink2);font-size:13px;line-height:1.45;flex:1}
+  .row{display:grid;grid-template-columns:1.1fr 1.1fr .7fr 1.5fr;gap:0;margin-top:18px;border-top:1px solid var(--line)}
+  .cell{padding:26px 18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border-right:1px solid var(--line);min-height:188px}
+  .cell:last-child{border-right:0}
+  .cell.light{background:#f4f6fb}
+  .cell .lab{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+  .cell.light .lab{color:#8a93a3}
+  .fav{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center}
+  .lockup{display:flex;align-items:center;gap:12px}
+  .lockup .wm{font-family:'Space Grotesk';font-weight:600;font-size:30px;letter-spacing:-.025em;color:var(--ink1)}
+  .lockup .wm b{font-weight:700}
+  svg{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Vewport — logo concepts</h1>
+  <p class="sub">Four directions, all built on the live brand blue (OKLCH hue 263 → <b>#265fe0</b>) and the product idea: <b>Vewport = viewport</b>, the framed window onto your content. Each shown large on dark &amp; light, at 36px favicon size, and as a wordmark lockup in Space Grotesk.</p>
+  <div class="palette">
+    <span class="sw"><i style="background:#1c4bb4"></i>brand-700 #1c4bb4</span>
+    <span class="sw"><i style="background:#265fe0"></i>brand-600 #265fe0</span>
+    <span class="sw"><i style="background:#407dff"></i>brand-500 #407dff</span>
+    <span class="sw"><i style="background:#649aff"></i>brand-400 #649aff</span>
+    <span class="sw"><i style="background:#95bdff"></i>brand-300 #95bdff</span>
+  </div>
+
+  <!-- ============ DEFS: each concept as a reusable symbol ============ -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="tile1" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#3b74f5"/><stop offset="1" stop-color="#1c4bb4"/>
+      </linearGradient>
+      <linearGradient id="v2" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#407dff"/><stop offset="1" stop-color="#1c4bb4"/>
+      </linearGradient>
+      <linearGradient id="tileBeam" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#1f56cf"/><stop offset="1" stop-color="#0f2961"/>
+      </linearGradient>
+      <linearGradient id="vBeam" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8fb6ff"/>
+      </linearGradient>
+      <linearGradient id="glowBeam" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0" stop-color="#bcd4ff" stop-opacity=".42"/><stop offset="1" stop-color="#bcd4ff" stop-opacity="0"/>
+      </linearGradient>
+
+      <!-- Concept A: APERTURE — tile + V knockout + viewfinder corners -->
+      <symbol id="cA" viewBox="0 0 48 48">
+        <rect width="48" height="48" rx="12" fill="url(#tile1)"/>
+        <g stroke="#dce7ff" stroke-width="2" stroke-linecap="round" opacity=".55">
+          <path d="M11 15 V11 H15" fill="none"/>
+          <path d="M37 15 V11 H33" fill="none"/>
+          <path d="M11 33 V37 H15" fill="none"/>
+          <path d="M37 33 V37 H33" fill="none"/>
+        </g>
+        <path d="M14 17 L24 33 L34 17" fill="none" stroke="#fff" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+
+      <!-- Concept A-clean: same, no viewfinder ticks -->
+      <symbol id="cAclean" viewBox="0 0 48 48">
+        <rect width="48" height="48" rx="12" fill="url(#tile1)"/>
+        <path d="M14 17 L24 33 L34 17" fill="none" stroke="#fff" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+
+      <!-- Concept B: FRAME — viewport outline holding a gradient V -->
+      <symbol id="cB" viewBox="0 0 48 48">
+        <rect x="4.5" y="8" width="39" height="32" rx="9" fill="none" stroke="#2f6bf0" stroke-width="2.8"/>
+        <path d="M16 16.5 L24 31.5 L32 16.5" fill="none" stroke="url(#v2)" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+
+      <!-- Concept C: BEAM v2 — luminous V fading upward on a deep tile -->
+      <symbol id="cC" viewBox="0 0 48 48">
+        <rect width="48" height="48" rx="12" fill="url(#tileBeam)"/>
+        <path d="M13.5 14 L24 35 L34.5 14 Z" fill="url(#glowBeam)"/>
+        <path d="M13.5 14 L24 35 L34.5 14" fill="none" stroke="url(#vBeam)" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="24" cy="34.4" r="1.9" fill="#fff"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- ============ CONCEPT ROWS ============ -->
+  <!-- generated rows -->
+  <div id="concepts"></div>
+  <div id="variants"></div>
+</div>
+
+<script>
+  const CONCEPTS = [
+    ['A','Aperture','#cA','Solid brand tile, a bold knockout V, framed by faint viewfinder corner ticks — “view” + screen + initial. Reads instantly at any size; the strongest app-icon and my recommendation.'],
+    ['B','Frame','#cB','A clean viewport outline holding a gradient V — the most literal “a V inside a viewport.” Light and editorial; the natural inline / light-background companion to A.'],
+    ['C','Beam','#cC','A luminous V rising and fading like projected light on a deep-blue tile — the signage act itself. The dynamic, more atmospheric option.'],
+  ];
+  const el = document.getElementById('concepts');
+  el.innerHTML = CONCEPTS.map(([tag,name,id,desc])=>{
+    const big  = `<svg width="92" height="92"><use href="${id}"/></svg>`;
+    const fav  = `<svg width="36" height="36"><use href="${id}"/></svg>`;
+    return `
+    <div class="concept">
+      <div class="chead">
+        <span class="tag">${tag}</span>
+        <h2>${name}</h2>
+        <p>${desc}</p>
+      </div>
+      <div class="row">
+        <div class="cell"><span class="lab">Mark · dark</span>${big}</div>
+        <div class="cell light"><span class="lab">Mark · light</span>${big}</div>
+        <div class="cell"><span class="lab">Favicon 36px</span><div class="fav">${fav}</div></div>
+        <div class="cell">
+          <span class="lab">Wordmark lockup</span>
+          <div class="lockup"><svg width="40" height="40"><use href="${id}"/></svg><span class="wm"><b>V</b>ewport</span></div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Variations strip for the lead concept (A): ticks vs clean, and sizing-down.
+  const vstrip = document.getElementById('variants');
+  if (vstrip) {
+    const sizes = [92, 48, 32, 20];
+    const cell = (id, label) => `
+      <div class="cell" style="min-height:150px">
+        <span class="lab">${label}</span>
+        <div style="display:flex;align-items:center;gap:14px">
+          ${sizes.map(s=>`<svg width="${s}" height="${s}"><use href="${id}"/></svg>`).join('')}
+        </div>
+      </div>`;
+    vstrip.innerHTML = `
+      <div class="concept">
+        <div class="chead"><span class="tag">A·var</span><h2>Aperture — ticks vs clean, down to 20px</h2>
+          <p>Same mark with and without the viewfinder corner ticks, scaled 92→20px to confirm small-size legibility.</p></div>
+        <div class="row" style="grid-template-columns:1fr 1fr">
+          ${cell('#cA','With viewfinder ticks')}
+          ${cell('#cAclean','Clean (no ticks)')}
+        </div>
+      </div>`;
+  }
+</script>
+</body>
+</html>

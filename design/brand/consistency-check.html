@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/><title>Vewport mark — consistency</title>
+<style>
+  body{margin:0;background:#06070a;color:#f7f8fb;font-family:system-ui,sans-serif;padding:40px}
+  h1{font-size:20px;margin:0 0 4px;font-weight:700}
+  p{color:#aab2c0;font-size:13px;margin:0 0 26px}
+  .row{display:flex;gap:34px;align-items:flex-start;flex-wrap:wrap}
+  figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:10px;width:96px}
+  figcaption{font-size:11px;color:#6b7280;text-align:center;line-height:1.3}
+  .tile{width:80px;height:80px;border-radius:20px;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#3b74f5,#1c4bb4)}
+  /* overlay grid to eyeball the V vertex/arms line up across all tiles */
+  .row.guides figure{position:relative}
+  .v{stroke:#fff;stroke-width:6.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+</style></head>
+<body>
+  <h1>Mark consistency — every instance at 80px</h1>
+  <p>Favicons load the real .svg files on disk; the component + OG tiles are reproduced from source. They must be visually identical (the Apple icon is intentionally full-bleed — shown here with an iOS-style 25% mask).</p>
+  <div class="row">
+    <figure><img src="../../apps/web/src/app/icon.svg" width="80" height="80" alt=""><figcaption>web<br>icon.svg</figcaption></figure>
+    <figure><img src="../../apps/marketing/src/app/icon.svg" width="80" height="80" alt=""><figcaption>marketing<br>icon.svg</figcaption></figure>
+    <figure><img src="../../apps/player/public/favicon.svg" width="80" height="80" alt=""><figcaption>player<br>favicon.svg</figcaption></figure>
+    <figure>
+      <svg width="80" height="80" viewBox="0 0 48 48">
+        <defs><linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b74f5"/><stop offset="1" stop-color="#1c4bb4"/></linearGradient></defs>
+        <rect width="48" height="48" rx="12" fill="url(#c)"/>
+        <path class="v" d="M14 17 24 33 34 17"/>
+      </svg>
+      <figcaption>React<br>&lt;VewportMark/&gt;</figcaption>
+    </figure>
+    <figure>
+      <div class="tile"><svg width="48" height="48" viewBox="0 0 48 48"><path class="v" d="M14 17 24 33 34 17"/></svg></div>
+      <figcaption>OG card<br>tile (Satori)</figcaption>
+    </figure>
+    <figure><img src="../../apps/marketing/src/app/apple-icon.svg" width="80" height="80" style="border-radius:20px" alt=""><figcaption>apple-icon<br>(iOS-masked)</figcaption></figure>
+  </div>
+
+  <div style="height:36px"></div>
+  <h1>Down-scale — 48 / 32 / 16px (web icon.svg)</h1>
+  <p>The single committed mark, scaled down — geometry holds at favicon sizes.</p>
+  <div class="row" style="align-items:center;gap:22px">
+    <img src="../../apps/web/src/app/icon.svg" width="48" height="48" alt="">
+    <img src="../../apps/web/src/app/icon.svg" width="32" height="32" alt="">
+    <img src="../../apps/web/src/app/icon.svg" width="16" height="16" alt="">
+  </div>
+</body></html>

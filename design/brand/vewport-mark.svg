@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="Vewport">
+  <title>Vewport</title>
+  <!-- "Aperture" mark: a rounded brand-blue tile (the screen) with a
+       white V knockout (the viewport). Canonical brand mark.
+       Brand blue = OKLCH hue 263; gradient brand-500 -> brand-700. -->
+  <defs>
+    <linearGradient id="vw-tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b74f5"/>
+      <stop offset="1" stop-color="#1c4bb4"/>
+    </linearGradient>
+  </defs>
+  <rect width="48" height="48" rx="12" fill="url(#vw-tile)"/>
+  <path d="M14 17 24 33 34 17" fill="none" stroke="#ffffff" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

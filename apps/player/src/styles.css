@@ -1,0 +1,159 @@
+:root {
+  color-scheme: dark;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /*
+   * Kiosk root scaling. The player runs full-screen on displays ranging
+   * from a 720p tablet to a 4K (or larger) video wall. A fixed 16px root
+   * makes every rem-based chrome element (pairing input, overlays, the
+   * no-content clock, status chrome) read as a tiny island on a large
+   * wall. Scale the root with the viewport so all chrome grows in
+   * proportion: 16px at ~1080p, clamped so it never drops below 16px on
+   * small panels and never balloons past 28px on an oversized wall.
+   * Everything downstream sizes in rem, so this single knob governs the
+   * whole chrome layer — including the imperative DOM ContentRenderer
+   * builds (it lives in this same document and inherits :root).
+   */
+  font-size: clamp(1rem, 0.75rem + 0.52vw, 1.75rem);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  /*
+   * Player chrome design tokens — the ONE place the player's own UI-chrome
+   * colors live. These theme the overlays/badges/placeholder ONLY; they do
+   * NOT touch authored design content, which the renderer paints in its own
+   * design-space pixels with author-chosen colors. Keep these in the dark
+   * Vewport palette (zinc + brand blue + status colors) so the chrome reads
+   * as "the system" rather than as part of any design.
+   */
+  --player-chrome-bg: #09090b; /* zinc-950 — neutral fill behind chrome */
+  --player-chrome-fg: #fafafa; /* zinc-50 — primary chrome text */
+  --player-chrome-fg-muted: #a1a1aa; /* zinc-400 — secondary text */
+  /*
+   * Tertiary + faintest chrome text. Both are pinned to the SAME neutral zinc
+   * ramp as the rest of the chrome (R=G, B=R+9, exactly like zinc-400/500) and
+   * both clear WCAG 2.2 AA (4.5:1) against --player-chrome-bg #09090b, which
+   * the old zinc-500/600 values did NOT: #71717a was 4.12:1 and #52525b only
+   * 2.57:1 — unreadable across a room, which is the whole point of signage
+   * chrome. Ratios below are the real relative-luminance figures; do not
+   * darken either value without recomputing them.
+   */
+  --player-chrome-fg-subtle: #8a8a93; /* 5.81:1 on bg — tertiary text */
+  --player-chrome-fg-faint: #7a7a83; /* 4.68:1 on bg — faintest text (footers) */
+  --player-chrome-fg-strong: #e4e4e7; /* zinc-200 — emphasized text */
+  --player-chrome-brand: #265fe0; /* Vewport brand blue */
+  --player-chrome-on-brand: #ffffff; /* text on the brand fill */
+  --player-chrome-surface-subtle: rgba(255, 255, 255, 0.05); /* raised row fill */
+  --player-chrome-border-subtle: rgba(255, 255, 255, 0.12); /* hairline edges */
+  --player-chrome-identify-bg: rgba(38, 95, 224, 0.92); /* brand wash */
+  --player-chrome-danger-fg: #f87171; /* red-400 — offline text */
+  --player-chrome-danger-bg: rgba(239, 68, 68, 0.12); /* offline fill */
+  --player-chrome-danger-border: rgba(239, 68, 68, 0.3); /* offline edge */
+  --player-chrome-font-sans:
+    Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --player-chrome-font-mono:
+    'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  color: #fff;
+  overflow: hidden;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+input {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  outline: 0;
+}
+
+.sc-screen {
+  width: 100vw;
+  height: 100vh;
+  position: relative;
+  overflow: hidden;
+}
+
+.sc-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  gap: 2rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+/* Scroll-safe variant of .sc-center: centers while content fits, scrolls when
+   it doesn't (small windows, portrait panels) — nothing ever renders off
+   screen. The auto-margins on the edge children re-center short content
+   because justify-content is flex-start while scrollable. Tighter rhythm on
+   short viewports so the code + QR + controls fit without scrolling. */
+.sc-scrollable {
+  overflow-y: auto;
+  justify-content: flex-start;
+}
+.sc-scrollable > :first-child {
+  margin-top: auto;
+}
+.sc-scrollable > :last-child {
+  margin-bottom: auto;
+}
+@media (max-height: 700px) {
+  .sc-center {
+    gap: 1rem;
+    padding: 1rem;
+  }
+}
+
+.sc-muted {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.sc-small {
+  font-size: 0.875rem;
+}
+
+.sc-hidden {
+  display: none !important;
+}
+
+@keyframes sc-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sc-spinner {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.15);
+  border-top-color: #fff;
+  animation: sc-spin 0.8s linear infinite;
+}

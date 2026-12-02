@@ -1,0 +1,46 @@
+# Keep the build context lean — only the source + lockfiles are needed.
+**/node_modules
+**/.turbo
+**/dist
+**/build
+**/.next
+**/.next-*
+**/coverage
+**/test-results
+**/playwright-report
+**/.playwright-mcp
+**/tsconfig.tsbuildinfo
+**/*.log
+
+# VCS + editor noise
+.git
+.gitignore
+.github
+.idea
+.vscode
+*.swp
+*.swo
+
+# Local env + secrets — never leaked into images.
+.env
+.env.*
+!.env.example
+
+# docker-compose stays out of images; Dockerfiles + nginx configs under
+# docker/ must stay IN the context so the player image can COPY its nginx conf.
+docker-compose*.yml
+
+# Prebuilt bundles & screenshots from past sessions.
+*.png
+*.jpg
+uploads/
+apps/api/uploads/
+apps/api/api.*.log
+
+# Skill / plan / checklist markdown — not needed in images.
+plans/
+skills/
+
+# MCP + agent scratch output.
+*.ndjson
+.artifacts/

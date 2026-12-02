@@ -1,0 +1,27 @@
+# ADR205: external private S3. Compose2.24.4+; layer after the PRODUCTION recipe and
+# after ct100 when applicable. Provision the bucket and CORS at the provider.
+# The disabled bundled service is optional to every consumer; no local bucket
+# creation or policy mutation runs. Keep gateway token delivery private.
+services:
+  storage:
+    profiles: ["bundled-storage"]
+  api:
+    environment: &external-storage
+      STORAGE_DRIVER: s3
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-}
+      STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_ENDPOINT:-}
+      STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:-false}
+      STORAGE_AUTO_CREATE_BUCKET: "false"
+  recorder:
+    environment: *external-storage
+  office-convert:
+    environment: *external-storage
+  media-gateway:
+    environment:
+      STORAGE_DRIVER: s3
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-}
+      STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:-false}
+  backup:
+    environment:
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-}
+      STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:-false}

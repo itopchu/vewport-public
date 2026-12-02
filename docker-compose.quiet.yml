@@ -1,0 +1,24 @@
+# ============================================================
+# Quiet profile — OPT-IN overlay, applied with an explicit -f
+# (deliberately NOT named docker-compose.override.yml, so a plain
+# `docker compose up` never picks it up by accident):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.quiet.yml up -d
+#
+# Overrides ONLY the api command: seed the container-local source
+# volumes (same as the base file), build once, run `node dist/main.js`
+# — no tsc watcher at all. This is the ~0.1% idle-CPU floor for
+# frontend-focused sessions where nobody edits api code. There is NO
+# hot reload here: picking up new api code = re-run the same command
+# (`docker compose -f docker-compose.yml -f docker-compose.quiet.yml
+# restart api` re-seeds + rebuilds on boot).
+#
+# Do NOT combine this overlay with `--watch`: the base develop.watch
+# sync would copy source into the container, but nothing recompiles it.
+# Volumes, env, ports, depends_on all inherit unchanged from the base
+# file. Back to normal dev mode: `docker compose up -d api`.
+# ============================================================
+
+services:
+  api:
+    command: ["sh", "-c", "find /repo/apps/api/src -mindepth 1 -delete && cp -a /seed/apps-api/src/. /repo/apps/api/src/ && find /repo/packages/shared-types/src -mindepth 1 -delete && cp -a /seed/shared-types/src/. /repo/packages/shared-types/src/ && corepack enable && corepack prepare pnpm@10.33.0 --activate && pnpm install --frozen-lockfile --filter '@vewport/api...' --filter '@vewport/shared-types' && pnpm --filter '@vewport/shared-types' run build && pnpm --filter '@vewport/api' run build && node scripts/ensure-bucket.mjs && node dist/main.js"]

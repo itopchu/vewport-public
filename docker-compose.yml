@@ -1,0 +1,847 @@
+# ============================================================
+# Vewport — Dev stack (single-file, port-collision-friendly).
+#
+# All host ports are env-driven via .env so collisions with other
+# Docker projects on the same host are easy to fix without editing
+# this file. Container-internal ports stay on the canonical defaults
+# (api:4000, web:3000, player:3001, postgres:5432, redis:6379,
+# storage:8333) so the app code never has to learn about the
+# remap.
+#
+#   docker compose up -d          # boot-time source snapshot, no hot reload
+#   docker compose up -d --watch  # + live source sync → api/player/kiosk
+#                                 # hot reload (see the dev-sync sidecar)
+#   docker compose -f docker-compose.yml -f docker-compose.quiet.yml up -d
+#                                 # quiet profile: api built once, no watcher
+#
+# Override any host port:
+#   API_HOST_PORT=4500 docker compose up -d
+# Or edit `.env`.
+#
+# (Production uses docker-compose.prod.yml separately.)
+# ============================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-vewport}
+      POSTGRES_USER: ${DB_USER:-vewport}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-localdev123}
+    ports:
+      - "${POSTGRES_HOST_PORT:-4432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-vewport}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_HOST_PORT:-4479}:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  storage:
+    image: vewport/storage:${IMAGE_TAG:-latest}
+    stop_grace_period: 45s
+    build:
+      context: .
+      dockerfile: docker/storage.Dockerfile
+    environment:
+      STORAGE_BUNDLE_ACCEPT_LAYOUT: ${STORAGE_BUNDLE_ACCEPT_LAYOUT:-}
+      AWS_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY:-vewport-local-access}
+      AWS_SECRET_ACCESS_KEY: ${STORAGE_SECRET_KEY:-vewport-local-secret-change-me}
+      S3_BUCKET: ${STORAGE_BUCKET:-vewport}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      STORAGE_VOLUME_SIZE_MB: ${STORAGE_VOLUME_SIZE_MB:-1024}
+      STORAGE_VOLUME_MAX: ${STORAGE_VOLUME_MAX:-64}
+    ports:
+      - "127.0.0.1:${STORAGE_HOST_PORT:-4490}:8333"
+    volumes:
+      - storage_data:/data
+    networks: [storage-private]
+    mem_limit: ${STORAGE_MEMORY_LIMIT:-768m}
+    cpus: ${STORAGE_CPU_LIMIT:-1.0}
+    pids_limit: 256
+    read_only: true
+    tmpfs:
+      - /tmp:rw,size=64m
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/vewport-storage-health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  api:
+    networks: [default, storage-private]
+    image: node:24-bookworm-slim
+    # Memory ceiling — generous headroom over observed ~0.7 GiB so a
+    # heavy watch-rebuild never gets OOM-killed, but runaway is capped.
+    mem_limit: 1536m
+    working_dir: /repo/apps/api
+    # Source-sync model (perf Phase 2.1): the dirs tsc compiles
+    # (apps/api/src + packages/shared-types/src) live in named volumes on the
+    # container filesystem, seeded from the read-only /seed/* mounts at every
+    # boot — NOT served from the Windows bind mount. Why: `nest start --watch`
+    # (builder: tsc) watches via inotify, which never crosses a Docker Desktop
+    # bind mount — watch-on-the-bind-mount was silently dead AND tsc's
+    # fallback stat/polling of ~950 host files burned ~8% CPU at idle.
+    # On a named volume inotify is native: run `docker compose up --watch`
+    # (or `docker compose watch`) and the `dev-sync` sidecar (below, after
+    # kiosk) syncs host edits into the volume; tsc recompiles + Nest
+    # restarts in seconds at ~0 idle cost. (The watch rules live on
+    # dev-sync, NOT here: compose watch refuses to monitor any path covered
+    # by a bind-mount source of the same service, and ./:/repo covers
+    # everything — so the syncing service must carry no bind mounts.)
+    # Plain `docker compose up -d` (no --watch) still boots fine — the boot
+    # seed copies the CURRENT working tree, but edits made after boot are
+    # stale until the next restart (exactly the old de-facto behavior, since
+    # the old polling envs fed watchers Nest never used).
+    # procps guard: nest's watch-restart kills the old app process via
+    # tree-kill, which spawns `ps` — absent from the slim image. Without it
+    # the FIRST successful file-change restart throws spawn-ps-ENOENT and
+    # exits the container (masked for months because the watcher never saw
+    # a single file change on the bind mount). Installed once per container
+    # create; restarts reuse the container fs and skip the apt call.
+    # ffmpeg rides the same guard: the media-process worker needs it for
+    # video thumbnails/poster extraction (prod api.Dockerfile bakes it in);
+    # without it every dev video upload ends READY with no thumbnail.
+    command: ["sh", "-c", "((command -v ps >/dev/null 2>&1 && command -v ffmpeg >/dev/null 2>&1) || (apt-get update && apt-get install -y --no-install-recommends procps ffmpeg)) && find /repo/apps/api/src -mindepth 1 -delete && cp -a /seed/apps-api/src/. /repo/apps/api/src/ && find /repo/packages/shared-types/src -mindepth 1 -delete && cp -a /seed/shared-types/src/. /repo/packages/shared-types/src/ && corepack enable && corepack prepare pnpm@10.33.0 --activate && pnpm install --frozen-lockfile --filter '@vewport/api...' --filter '@vewport/shared-types' && pnpm --filter '@vewport/shared-types' run build && pnpm --filter '@vewport/api' run dev"]
+    environment:
+      NODE_ENV: development
+      # Explicit software ownership/profile; a host .env is not container env.
+      SOFTWARE_PURCHASE_STATUS_ENABLED: ${SOFTWARE_PURCHASE_STATUS_ENABLED:-false}
+      SOFTWARE_PURCHASE_PROOF: ${SOFTWARE_PURCHASE_PROOF:-}
+      SOFTWARE_PURCHASE_PUBLIC_KEYS: ${SOFTWARE_PURCHASE_PUBLIC_KEYS:-{}}
+      SOFTWARE_PURCHASE_PROOF_MAX_BYTES: ${SOFTWARE_PURCHASE_PROOF_MAX_BYTES:-8192}
+      SOFTWARE_SELF_DEPLOYED_ENABLED: ${SOFTWARE_SELF_DEPLOYED_ENABLED:-false}
+      SOFTWARE_SELF_DEPLOYED_STORAGE_MB: ${SOFTWARE_SELF_DEPLOYED_STORAGE_MB:-100}
+      BILLING_DUNNING_RECONCILIATION_ENABLED: ${BILLING_DUNNING_RECONCILIATION_ENABLED:-false}
+      BILLING_DUNNING_READ_TIMEOUT_MS: ${BILLING_DUNNING_READ_TIMEOUT_MS:-5000}
+      BILLING_DUNNING_MAX_PROVIDER_READS: ${BILLING_DUNNING_MAX_PROVIDER_READS:-4}
+      BILLING_NOTICE_INTENTS_ENABLED: ${BILLING_NOTICE_INTENTS_ENABLED:-false}
+      BILLING_NOTICE_INTERVAL_MS: ${BILLING_NOTICE_INTERVAL_MS:-5000}
+      BILLING_NOTICE_BATCH_SIZE: ${BILLING_NOTICE_BATCH_SIZE:-10}
+      BILLING_NOTICE_MAX_RECIPIENTS: ${BILLING_NOTICE_MAX_RECIPIENTS:-25}
+      BILLING_NOTICE_MAX_ROWS_PER_ORG: ${BILLING_NOTICE_MAX_ROWS_PER_ORG:-1000}
+      BILLING_NOTICE_MAX_ATTEMPTS: ${BILLING_NOTICE_MAX_ATTEMPTS:-5}
+      BILLING_NOTICE_IO_TIMEOUT_MS: ${BILLING_NOTICE_IO_TIMEOUT_MS:-5000}
+      BILLING_NOTICE_RETRY_BASE_MS: ${BILLING_NOTICE_RETRY_BASE_MS:-1000}
+      BILLING_NOTICE_RETRY_MAX_MS: ${BILLING_NOTICE_RETRY_MAX_MS:-60000}
+      THROTTLE_REDIS_TIMEOUT_MS: ${THROTTLE_REDIS_TIMEOUT_MS:-1500}
+      REDIS_SHUTDOWN_TIMEOUT_MS: ${REDIS_SHUTDOWN_TIMEOUT_MS:-1500}
+      AGENT_OPERATION_TTL_SECONDS: ${AGENT_OPERATION_TTL_SECONDS:-86400}
+      AGENT_OPERATION_RETENTION_SECONDS: ${AGENT_OPERATION_RETENTION_SECONDS:-604800}
+      AGENT_OPERATION_MAX_ACTIVE: ${AGENT_OPERATION_MAX_ACTIVE:-20}
+      AGENT_OPERATION_MAX_RETAINED: ${AGENT_OPERATION_MAX_RETAINED:-1000}
+      AGENT_OPERATION_SWEEP_INTERVAL_MS: ${AGENT_OPERATION_SWEEP_INTERVAL_MS:-60000}
+      AGENT_OPERATION_SWEEP_BATCH_SIZE: ${AGENT_OPERATION_SWEEP_BATCH_SIZE:-100}
+      AGENT_PUBLICATION_MAX_REFERENCES: ${AGENT_PUBLICATION_MAX_REFERENCES:-256}
+      AGENT_DESIGN_DRAFT_MAX_BYTES: ${AGENT_DESIGN_DRAFT_MAX_BYTES:-262144}
+      AGENT_MEDIA_MAX_DOWNLOAD_BYTES: ${AGENT_MEDIA_MAX_DOWNLOAD_BYTES:-10485760}
+      AGENT_MEDIA_MAX_STORED_BYTES: ${AGENT_MEDIA_MAX_STORED_BYTES:-26214400}
+      AGENT_MEDIA_MAX_PIXELS: ${AGENT_MEDIA_MAX_PIXELS:-16777216}
+      AGENT_MEDIA_MAX_DIMENSION: ${AGENT_MEDIA_MAX_DIMENSION:-7680}
+      AGENT_MEDIA_DOWNLOAD_TIMEOUT_MS: ${AGENT_MEDIA_DOWNLOAD_TIMEOUT_MS:-30000}
+      AGENT_MEDIA_PROCESS_TIMEOUT_SECONDS: ${AGENT_MEDIA_PROCESS_TIMEOUT_SECONDS:-10}
+      AGENT_MEDIA_PUT_TIMEOUT_MS: ${AGENT_MEDIA_PUT_TIMEOUT_MS:-30000}
+      AGENT_MEDIA_ATTEMPT_TTL_SECONDS: ${AGENT_MEDIA_ATTEMPT_TTL_SECONDS:-180}
+      AGENT_MEDIA_LOCAL_CONCURRENCY: ${AGENT_MEDIA_LOCAL_CONCURRENCY:-1}
+      AGENT_MEDIA_MAX_PENDING_PER_ORG: ${AGENT_MEDIA_MAX_PENDING_PER_ORG:-1}
+      # (No polling env here on purpose: with builder tsc, Nest's watcher is
+      # TypeScript's own createWatchProgram — CHOKIDAR_*/WATCHPACK_* fed
+      # watchers Nest never used while tsc stat-polled ~950 bind-mount files
+      # at ~8% idle CPU. The dev-sync source sync replaces it. Measured
+      # 2026-07-21: idle 7.8% → ~3.4% (tsc watch host ~3.2%, app ~0.15%);
+      # the residual is TS-internal periodic work, independent of the watch
+      # backend — TSC_WATCHFILE=UseFsEventsOnParentDirectory was tried and
+      # changed nothing (3.23% vs 3.38%). Want ~0.1%? Use the quiet profile:
+      # docker-compose.quiet.yml.)
+      # Container-internal port — DO NOT change without updating the
+      # ports: mapping below + everywhere CORS / NEXT_PUBLIC_API_URL
+      # / VITE_API_URL ever points to the api.
+      PORT: 4000
+      # Offline-detection tuning. Defaults match prod (90s = 3 missed 30s
+      # heartbeats). These are overridable because the Playwright screen
+      # lifecycle suite asserts an offline flip inside 20s and would otherwise
+      # always time out — apps/web/tests/screens.spec.ts documents the
+      # override, but it silently did nothing until these were threaded here:
+      #   OFFLINE_GRACE_MS=5000 OFFLINE_GRACE_INTERVAL_MS=2000 docker compose up -d api
+      OFFLINE_GRACE_MS: ${OFFLINE_GRACE_MS:-90000}
+      OFFLINE_GRACE_INTERVAL_MS: ${OFFLINE_GRACE_INTERVAL_MS:-30000}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-vewport}
+      DB_USER: ${DB_USER:-vewport}
+      DB_PASSWORD: ${DB_PASSWORD:-localdev123}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
+      STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:-true}
+      STORAGE_AUTO_CREATE_BUCKET: ${STORAGE_AUTO_CREATE_BUCKET:-true}
+      STORAGE_HEALTH_TIMEOUT_MS: ${STORAGE_HEALTH_TIMEOUT_MS:-3000}
+      MEDIA_DISPATCH_INTERVAL_MS: ${MEDIA_DISPATCH_INTERVAL_MS:-5000}
+      UPLOAD_HTTP_ENABLED: ${UPLOAD_HTTP_ENABLED:-false}
+      UPLOAD_HTTP_VIDEO_ENABLED: ${UPLOAD_HTTP_VIDEO_ENABLED:-false}
+      UPLOAD_HTTP_MAX_FILE_BYTES: ${UPLOAD_HTTP_MAX_FILE_BYTES:-52428800}
+      UPLOAD_HTTP_BODY_TIMEOUT_MS: ${UPLOAD_HTTP_BODY_TIMEOUT_MS:-15000}
+      UPLOAD_HTTP_LEASE_MS: ${UPLOAD_HTTP_LEASE_MS:-120000}
+      UPLOAD_HTTP_LOCAL_CONCURRENCY: ${UPLOAD_HTTP_LOCAL_CONCURRENCY:-2}
+      UPLOAD_HTTP_ORG_CONCURRENCY: ${UPLOAD_HTTP_ORG_CONCURRENCY:-2}
+      UPLOAD_HTTP_GLOBAL_CONCURRENCY: ${UPLOAD_HTTP_GLOBAL_CONCURRENCY:-8}
+      UPLOAD_HTTP_WINDOW_MS: ${UPLOAD_HTTP_WINDOW_MS:-60000}
+      UPLOAD_HTTP_ORG_REQUESTS: ${UPLOAD_HTTP_ORG_REQUESTS:-120}
+      UPLOAD_HTTP_GLOBAL_REQUESTS: ${UPLOAD_HTTP_GLOBAL_REQUESTS:-600}
+      UPLOAD_HTTP_ORG_BYTES: ${UPLOAD_HTTP_ORG_BYTES:-536870912}
+      UPLOAD_HTTP_GLOBAL_BYTES: ${UPLOAD_HTTP_GLOBAL_BYTES:-1073741824}
+      MEDIA_DISPATCH_BATCH_SIZE: ${MEDIA_DISPATCH_BATCH_SIZE:-10}
+      MEDIA_DISPATCH_IO_TIMEOUT_MS: ${MEDIA_DISPATCH_IO_TIMEOUT_MS:-1500}
+      MEDIA_DISPATCH_MAX_ATTEMPTS: ${MEDIA_DISPATCH_MAX_ATTEMPTS:-5}
+      MEDIA_DISPATCH_RETRY_BASE_MS: ${MEDIA_DISPATCH_RETRY_BASE_MS:-5000}
+      MEDIA_DISPATCH_RETRY_MAX_MS: ${MEDIA_DISPATCH_RETRY_MAX_MS:-300000}
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-http://storage:8333}
+      # Browser-facing endpoint. The api uses STORAGE_ENDPOINT (above)
+      # to talk S3-protocol from inside the docker network; this one is
+      # baked into presigned URLs and public asset paths returned to the
+      # browser, which can only reach storage via the host port mapping.
+      STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_ENDPOINT:-http://localhost:4490}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-vewport}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-vewport-local-access}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-vewport-local-secret-change-me}
+      # Media delivery mode — dev has NO media-gateway container, so dev runs
+      # presign (rotating presigned S3 URLs from private S3). Prod compose
+      # pins token mode (docker-compose.prod.yml / the ct100 override), which
+      # serves stable edge-cacheable /m/<token>/<key> URLs via the gateway.
+      # This line is visibility-only: it matches the code default in
+      # app.config.ts, so behavior is unchanged.
+      MEDIA_DELIVERY: ${MEDIA_DELIVERY:-presign}
+      # Allow the host-mapped browser origins (web + player + the
+      # marketing /contact form on :4403). The gateway middleware reads
+      # this at boot, so changing the host ports requires
+      # `docker compose up -d --force-recreate api`.
+      # `http://player:4402` lets the recorder's in-container headless player
+      # (origin = the player service hostname) complete its config fetch
+      # against the api — dev-only; the prod player shares the public origin.
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:4401,http://localhost:4402,http://localhost:4403,http://player:4402}
+      # Browser-facing URLs the api uses to build absolute links inside
+      # emails (invitation accept-url) and any redirect-back flows. Must
+      # match the host port mappings above and the web/player NEXT_PUBLIC_*
+      # vars below — keep them in lockstep.
+      APP_URL: ${APP_URL:-http://localhost:4401}
+      API_URL: ${API_URL:-http://localhost:4400}
+      PLAYER_URL: ${PLAYER_URL:-http://localhost:4402}
+      JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-change-in-production-min-32-chars}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-refresh-secret-change-in-production-min-32-chars}
+      # Platform-admin console identity (admin.vewport.com /admin/login). A
+      # SEPARATE login from tenant users (admin_users table), signed with these
+      # admin-only secrets (aud: vewport-admin). Dev defaults below are distinct
+      # from each other AND from JWT_SECRET/JWT_REFRESH_SECRET — in PRODUCTION
+      # they must differ too or the api refuses to boot. Empty/unset ⇒ admin
+      # login returns 503 (ships dark). Generate prod values with `openssl rand
+      # -hex 32`. See docs/EXTERNAL_PREREQS.md §8.
+      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:-dev-admin-jwt-secret-change-in-production-min-32-chars}
+      ADMIN_JWT_REFRESH_SECRET: ${ADMIN_JWT_REFRESH_SECRET:-dev-admin-refresh-secret-change-in-production-32}
+      ADMIN_JWT_EXPIRES_IN: ${ADMIN_JWT_EXPIRES_IN:-15m}
+      ADMIN_JWT_REFRESH_EXPIRES_IN: ${ADMIN_JWT_REFRESH_EXPIRES_IN:-7d}
+      # Reverse-proxy trust anchor for the admin API. The `/v1/admin/*` surface
+      # (incl. admin login) is hidden behind AdminProxyGuard: requests lacking
+      # this secret get a 404, so the admin API does NOT exist on the public api
+      # host — it is reachable ONLY through the same-origin admin.vewport.com
+      # gateway (apps/web `/admin/gw/*`), which injects this header. The web
+      # service is given the SAME value (see below). Empty/unset ⇒ guard is a
+      # no-op (dev convenience); set a strong shared value in prod. Generate with
+      # `openssl rand -hex 32`.
+      ADMIN_PROXY_SECRET: ${ADMIN_PROXY_SECRET:-dev-admin-proxy-secret-change-in-production}
+      # First-admin bootstrap — read ONLY by `pnpm --filter @vewport/api
+      # seed:admin` (idempotent; no-op once any admin exists), never by the
+      # running api. The seed creates a local admin you can log in with at
+      # /admin/login (then add more from inside the console).
+      ADMIN_BOOTSTRAP_EMAIL: ${ADMIN_BOOTSTRAP_EMAIL:-admin@vewport.local}
+      ADMIN_BOOTSTRAP_PASSWORD: ${ADMIN_BOOTSTRAP_PASSWORD:-dev-admin-password-123}
+      ADMIN_BOOTSTRAP_NAME: ${ADMIN_BOOTSTRAP_NAME:-Dev Admin}
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
+      LOG_FORMAT: ${LOG_FORMAT:-pretty}
+      # Composition Phase 6 live binding (default ON): a design / media /
+      # composition edit fans out live over `content:updated` to every paired
+      # screen that shows it. Set to false to disable the fan-out emit locally.
+      REALTIME_LIVE_BINDING: ${REALTIME_LIVE_BINDING:-true}
+      # Kiosk is PARKED for launch (ADR 160) — master kill-switch, default off.
+      KIOSK_ENABLED: ${KIOSK_ENABLED:-false}
+      # Growth / lifecycle (marketing-growth-expansion). All optional; empty
+      # values keep the features dark (no sends, no server analytics).
+      POSTHOG_PROJECT_KEY: ${POSTHOG_PROJECT_KEY:-}
+      POSTHOG_HOST: ${POSTHOG_HOST:-https://eu.i.posthog.com}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      LIFECYCLE_ENABLED: ${LIFECYCLE_ENABLED:-false}
+      MARKETING_URL: ${MARKETING_URL:-http://localhost:4403}
+      UNSUBSCRIBE_SECRET: ${UNSUBSCRIBE_SECRET:-dev-unsubscribe-secret-change-me}
+      # Transactional + lifecycle email SMTP transport. Empty MAIL_HOST =
+      # dev console transport (emails logged to api stdout, nothing sent).
+      # When RESEND_API_KEY is set it wins over SMTP (see MailService).
+      # Zoho ZeptoMail (EU) — leave RESEND_API_KEY empty and set:
+      #   MAIL_HOST=smtp.zeptomail.eu MAIL_PORT=587 MAIL_SECURE=false
+      #   MAIL_USER=emailapikey MAIL_PASSWORD=<ZeptoMail Send Mail token>
+      # Full walkthrough (mailbox + SPF/DKIM/DMARC): docs/deploy/ZOHO_SETUP.md
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SECURE: ${MAIL_SECURE:-false}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Vewport}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:fixture-account-16@example.invalid}
+      MAIL_REPLY_TO: ${MAIL_REPLY_TO:-}
+      # CRM lead capture (Zoho CRM EU). CRM_PROVIDER=none (default) → the
+      # marketing /contact form POST succeeds but no lead is created. Set
+      # CRM_PROVIDER=zoho + the ZOHO_CRM_* OAuth creds to forward leads.
+      # See docs/deploy/ZOHO_SETUP.md §8.
+      CRM_PROVIDER: ${CRM_PROVIDER:-none}
+      ZOHO_CRM_CLIENT_ID: ${ZOHO_CRM_CLIENT_ID:-}
+      ZOHO_CRM_CLIENT_SECRET: ${ZOHO_CRM_CLIENT_SECRET:-}
+      ZOHO_CRM_REFRESH_TOKEN: ${ZOHO_CRM_REFRESH_TOKEN:-}
+      ZOHO_CRM_ACCOUNTS_HOST: ${ZOHO_CRM_ACCOUNTS_HOST:-https://accounts.zoho.eu}
+      ZOHO_CRM_API_HOST: ${ZOHO_CRM_API_HOST:-https://www.zohoapis.eu}
+      # Canva Connect (P1a — import Canva designs as media). DARK by default:
+      # empty CLIENT_ID/SECRET → the bridge reports enabled:false and the import
+      # routes return "not configured". Set both (+ STREAM_SECRET_ENC_KEY, used
+      # to encrypt the per-org tokens at rest) to enable. CALLBACK_URL is
+      # derived from API_URL when unset. See docs/deploy/CANVA_SETUP.md.
+      CANVA_CLIENT_ID: ${CANVA_CLIENT_ID:-}
+      CANVA_CLIENT_SECRET: ${CANVA_CLIENT_SECRET:-}
+      CANVA_CALLBACK_URL: ${CANVA_CALLBACK_URL:-}
+      # Encrypts Canva tokens (+ stream auth secrets) at rest. Generate with
+      # `openssl rand -hex 32`. Required for the Canva bridge to be "enabled".
+      STREAM_SECRET_ENC_KEY: ${STREAM_SECRET_ENC_KEY:-}
+      # Odoo OAuth2 (Phase 9 — federated SSO).
+      # Uncomment + fill all three (HOST + CLIENT_ID + CLIENT_SECRET) to
+      # turn on "Sign in with Odoo" on the login page. CALLBACK_URL is
+      # optional and defaults to API_URL + "/v1/auth/odoo/callback".
+      # The Odoo side needs the `auth_oauth` module installed and an
+      # OAuth Application configured (Settings → Users & Companies →
+      # OAuth Providers in Odoo). Set the redirect URI on the Odoo side
+      # to whatever ODOO_OAUTH_CALLBACK_URL resolves to here.
+      # ODOO_OAUTH_HOST: ${ODOO_OAUTH_HOST:-}
+      # ODOO_OAUTH_CLIENT_ID: ${ODOO_OAUTH_CLIENT_ID:-}
+      # ODOO_OAUTH_CLIENT_SECRET: ${ODOO_OAUTH_CLIENT_SECRET:-}
+      # ODOO_OAUTH_CALLBACK_URL: ${ODOO_OAUTH_CALLBACK_URL:-}
+      # Google OAuth (Phase 11.1).
+      # Uncomment + fill CLIENT_ID + CLIENT_SECRET to turn on
+      # "Continue with Google" on the login page. CALLBACK_URL is
+      # optional and defaults to API_URL + "/v1/auth/google/callback".
+      # Customer setup: Google Cloud Console → APIs & Services →
+      # Credentials → Create OAuth client ID (Web application). Add
+      # the callback URL above to "Authorized redirect URIs", then
+      # copy the Client ID + Client Secret here.
+      # GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:-}
+      # Microsoft / Azure AD OAuth (Phase 11.1).
+      # Uncomment + fill CLIENT_ID + CLIENT_SECRET to turn on
+      # "Continue with Microsoft" on the login page. CALLBACK_URL is
+      # optional and defaults to API_URL + "/v1/auth/microsoft/callback".
+      # MICROSOFT_TENANT defaults to "common" (any AAD tenant + personal
+      # MSA accounts); set to a tenant GUID to lock the strategy to a
+      # single AAD directory. Customer setup: Azure Portal → App
+      # Registrations → New registration. Add the callback URL above
+      # under "Redirect URI" (type: Web). Mint a client secret under
+      # "Certificates & secrets" and copy both the Application (client)
+      # ID and the secret value here.
+      # MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      # MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      # MICROSOFT_CALLBACK_URL: ${MICROSOFT_CALLBACK_URL:-}
+      # MICROSOFT_TENANT: ${MICROSOFT_TENANT:-common}
+      # GitHub OAuth (Phase 11.1).
+      # Uncomment + fill CLIENT_ID + CLIENT_SECRET to turn on
+      # "Continue with GitHub" on the login page. CALLBACK_URL is
+      # optional and defaults to API_URL + "/v1/auth/github/callback".
+      # Customer setup: GitHub → Settings → Developer settings →
+      # OAuth Apps → New OAuth App. Set "Authorization callback URL"
+      # to whatever GITHUB_CALLBACK_URL resolves to here, then copy
+      # the generated Client ID + Client Secret. The strategy
+      # auto-requests the `user:email` scope so it can read the
+      # user's verified primary email.
+      # GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      # GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      # GITHUB_CALLBACK_URL: ${GITHUB_CALLBACK_URL:-}
+    ports:
+      - "${API_HOST_PORT:-4400}:4000"
+    volumes:
+      - ./:/repo:cached
+      - api_node_modules:/repo/node_modules
+      - api_apps_node_modules:/repo/apps/api/node_modules
+      - api_uploads:/repo/apps/api/uploads
+      # Container-local source (see the command comment above): these shadow
+      # the bind mount so tsc's inotify actually fires; seeded at boot from
+      # the read-only /seed/* views, kept fresh under watch by the dev-sync
+      # sidecar writing into the same named volumes.
+      - api_src:/repo/apps/api/src
+      - api_shared_types_src:/repo/packages/shared-types/src
+      - ./apps/api:/seed/apps-api:ro
+      - ./packages/shared-types:/seed/shared-types:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+        required: false
+
+  # Screen-capture recorder (SA-16 / ST-11) — dev consumer for the
+  # `screen-recording` queue. Opt-in (profile) because it apt-installs
+  # Chromium + ffmpeg on first boot (~400 MB) which most dashboard work
+  # doesn't need. Start it explicitly when verifying screen capture:
+  #   docker compose --profile recorder up -d recorder
+  # It runs the SAME api code in watch mode with RECORDER_WORKER_ENABLED
+  # =true, so it drains capture jobs the api enqueues. The api service
+  # leaves the flag unset, so the two never double-consume.
+  recorder:
+    networks: [default, storage-private]
+    image: node:24-bookworm
+    profiles: ["recorder"]
+    mem_limit: 2g
+    shm_size: 1g
+    working_dir: /repo/apps/api
+    # Install Chromium + ffmpeg, then build the api ONCE and run dist —
+    # no watcher (perf Phase 2.3): this is a queue-drain container, not an
+    # edit target, and the old watch mode stat-polled the bind mount at
+    # ~8% CPU for nothing. New api code = restart the service (the boot
+    # rebuild picks up the current working tree). The apt layer is cached
+    # on the running container, but a fresh container re-installs
+    # (acceptable for an opt-in dev service).
+    command:
+      - "sh"
+      - "-c"
+      - >-
+        (command -v chromium >/dev/null 2>&1 || command -v chromium-browser >/dev/null 2>&1 || (apt-get update && apt-get install -y --no-install-recommends chromium ffmpeg fonts-liberation libnss3 libgbm1 libasound2))
+        && corepack enable && corepack prepare pnpm@10.33.0 --activate
+        && pnpm install --frozen-lockfile --filter '@vewport/api...' --filter '@vewport/shared-types'
+        && pnpm --filter '@vewport/shared-types' run build
+        && pnpm --filter '@vewport/api' run build
+        && node scripts/ensure-bucket.mjs
+        && node dist/main.js
+    environment:
+      NODE_ENV: development
+      PORT: 4000
+      # This is the recorder: turn the headless worker ON. The Debian
+      # `chromium` package installs to /usr/bin/chromium.
+      RECORDER_WORKER_ENABLED: "true"
+      # Role flags (idle-load reduction, 2026-07-21): consumer-only process —
+      # the api container owns the shared workers and schedulers.
+      QUEUE_WORKERS_ENABLED: "false"
+      BACKGROUND_SCHEDULERS_ENABLED: "false"
+      RECORDER_CHROMIUM_PATH: ${RECORDER_CHROMIUM_PATH:-/usr/bin/chromium}
+      RECORDER_FRAMERATE: ${RECORDER_FRAMERATE:-10}
+      # Consumer only — the api owns the boot-migration step.
+      RUN_MIGRATIONS_ON_BOOT: "false"
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-vewport}
+      DB_USER: ${DB_USER:-vewport}
+      DB_PASSWORD: ${DB_PASSWORD:-localdev123}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
+      STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:-true}
+      STORAGE_AUTO_CREATE_BUCKET: ${STORAGE_AUTO_CREATE_BUCKET:-true}
+      STORAGE_HEALTH_TIMEOUT_MS: ${STORAGE_HEALTH_TIMEOUT_MS:-3000}
+      MEDIA_DISPATCH_INTERVAL_MS: ${MEDIA_DISPATCH_INTERVAL_MS:-5000}
+      MEDIA_DISPATCH_BATCH_SIZE: ${MEDIA_DISPATCH_BATCH_SIZE:-10}
+      MEDIA_DISPATCH_IO_TIMEOUT_MS: ${MEDIA_DISPATCH_IO_TIMEOUT_MS:-1500}
+      MEDIA_DISPATCH_MAX_ATTEMPTS: ${MEDIA_DISPATCH_MAX_ATTEMPTS:-5}
+      MEDIA_DISPATCH_RETRY_BASE_MS: ${MEDIA_DISPATCH_RETRY_BASE_MS:-5000}
+      MEDIA_DISPATCH_RETRY_MAX_MS: ${MEDIA_DISPATCH_RETRY_MAX_MS:-300000}
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-http://storage:8333}
+      STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_ENDPOINT:-http://localhost:4490}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-vewport}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-vewport-local-access}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-vewport-local-secret-change-me}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:4401,http://localhost:4402,http://localhost:4403}
+      APP_URL: ${APP_URL:-http://localhost:4401}
+      # The headless Chromium runs INSIDE the docker network, so it must reach
+      # BOTH the player AND the api at their container hostnames AND their
+      # CONTAINER-INTERNAL ports (api:4000, player:4402 — the 44xx numbers are
+      # host-only mappings). API_URL is handed to the player as ?recorderApi=
+      # so its config fetch resolves to the api service rather than the
+      # recorder's own localhost (see processor rebaseOntoLocalPlayer).
+      API_URL: ${RECORDER_API_URL:-http://api:4000}
+      PLAYER_URL: ${RECORDER_PLAYER_URL:-http://player:4402}
+      JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-change-in-production-min-32-chars}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-refresh-secret-change-in-production-min-32-chars}
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
+      LOG_FORMAT: ${LOG_FORMAT:-pretty}
+    volumes:
+      - ./:/repo:cached
+      - api_node_modules:/repo/node_modules
+      - api_apps_node_modules:/repo/apps/api/node_modules
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+        required: false
+
+  # P1b — office/deck converter (opt-in: `docker compose --profile office up -d
+  # office-convert`). Same api codebase built once and run from dist (a
+  # queue-drain container — restart to pick up new code), but apt-installs
+  # LibreOffice (Impress) + poppler at runtime and turns the gated
+  # `OFFICE_CONVERT_WORKER_ENABLED` worker ON so it's the only process draining
+  # the `office-convert` queue (the api leaves the flag off — no binaries). The
+  # prod artifact is docker/office-convert.Dockerfile; this dev service avoids a
+  # full image build for local testing. Mirrors the `recorder` service.
+  office-convert:
+    networks: [default, storage-private]
+    image: node:24-bookworm
+    profiles: ["office"]
+    mem_limit: 2g
+    working_dir: /repo/apps/api
+    command:
+      - "sh"
+      - "-c"
+      - >-
+        (command -v soffice >/dev/null 2>&1 || (apt-get update && apt-get install -y --no-install-recommends libreoffice-impress libreoffice-core poppler-utils fonts-liberation))
+        && corepack enable && corepack prepare pnpm@10.33.0 --activate
+        && pnpm install --frozen-lockfile --filter '@vewport/api...' --filter '@vewport/shared-types'
+        && pnpm --filter '@vewport/shared-types' run build
+        && pnpm --filter '@vewport/api' run build
+        && node scripts/ensure-bucket.mjs
+        && node dist/main.js
+    environment:
+      NODE_ENV: development
+      PORT: 4000
+      # This is the converter: turn the gated worker ON. apt `libreoffice`
+      # installs `soffice`; poppler installs `pdftoppm`.
+      OFFICE_CONVERT_WORKER_ENABLED: "true"
+      # Role flags (idle-load reduction, 2026-07-21): consumer-only process —
+      # the api container owns the shared workers and schedulers.
+      QUEUE_WORKERS_ENABLED: "false"
+      BACKGROUND_SCHEDULERS_ENABLED: "false"
+      OFFICE_SOFFICE_PATH: ${OFFICE_SOFFICE_PATH:-/usr/bin/soffice}
+      OFFICE_PDFTOPPM_PATH: ${OFFICE_PDFTOPPM_PATH:-/usr/bin/pdftoppm}
+      OFFICE_CONVERT_DPI: ${OFFICE_CONVERT_DPI:-150}
+      OFFICE_CONVERT_PAGE_SECONDS: ${OFFICE_CONVERT_PAGE_SECONDS:-8}
+      # Consumer only — the api owns the boot-migration step.
+      RUN_MIGRATIONS_ON_BOOT: "false"
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-vewport}
+      DB_USER: ${DB_USER:-vewport}
+      DB_PASSWORD: ${DB_PASSWORD:-localdev123}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
+      STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:-true}
+      STORAGE_AUTO_CREATE_BUCKET: ${STORAGE_AUTO_CREATE_BUCKET:-true}
+      STORAGE_HEALTH_TIMEOUT_MS: ${STORAGE_HEALTH_TIMEOUT_MS:-3000}
+      MEDIA_DISPATCH_INTERVAL_MS: ${MEDIA_DISPATCH_INTERVAL_MS:-5000}
+      MEDIA_DISPATCH_BATCH_SIZE: ${MEDIA_DISPATCH_BATCH_SIZE:-10}
+      MEDIA_DISPATCH_IO_TIMEOUT_MS: ${MEDIA_DISPATCH_IO_TIMEOUT_MS:-1500}
+      MEDIA_DISPATCH_MAX_ATTEMPTS: ${MEDIA_DISPATCH_MAX_ATTEMPTS:-5}
+      MEDIA_DISPATCH_RETRY_BASE_MS: ${MEDIA_DISPATCH_RETRY_BASE_MS:-5000}
+      MEDIA_DISPATCH_RETRY_MAX_MS: ${MEDIA_DISPATCH_RETRY_MAX_MS:-300000}
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-http://storage:8333}
+      STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_ENDPOINT:-http://localhost:4490}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-vewport}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-vewport-local-access}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-vewport-local-secret-change-me}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:4401,http://localhost:4402,http://localhost:4403}
+      APP_URL: ${APP_URL:-http://localhost:4401}
+      API_URL: ${API_URL:-http://localhost:4400}
+      PLAYER_URL: ${PLAYER_URL:-http://localhost:4402}
+      JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-change-in-production-min-32-chars}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-refresh-secret-change-in-production-min-32-chars}
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
+      LOG_FORMAT: ${LOG_FORMAT:-pretty}
+    volumes:
+      - ./:/repo:cached
+      - api_node_modules:/repo/node_modules
+      - api_apps_node_modules:/repo/apps/api/node_modules
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+        required: false
+
+  web:
+    image: node:24-bookworm-slim
+    # The dashboard `next dev` is the heaviest container (designer +
+    # Fabric + GSAP + 5 transpiled workspace packages). Observed ~1.8
+    # GiB steady; ceiling set well above a cold-compile spike.
+    mem_limit: 3072m
+    working_dir: /repo/apps/web
+    command: ["sh", "-c", "corepack enable && corepack prepare pnpm@10.33.0 --activate && pnpm install --frozen-lockfile --filter '@vewport/web...' && pnpm --filter '@vewport/shared-types' run build && pnpm --filter '@vewport/web' run dev"]
+    environment:
+      NODE_ENV: development
+      # Docker Desktop (Windows/macOS) does not forward inotify events
+      # from the bind-mounted host FS, so `next dev`'s watcher never
+      # sees edits and HMR/recompile silently stops working. Poll
+      # instead (4s interval — cheap, reliable).
+      WATCHPACK_POLLING: "4000"
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "4000"
+      # Browser-side env — these are baked into the JS that runs in
+      # the user's browser, so they MUST point at the host-mapped
+      # api port (api inside the container is on 4000, but the
+      # browser only sees the host port).
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4400/v1}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:4401}
+      NEXT_PUBLIC_PLAYER_URL: ${NEXT_PUBLIC_PLAYER_URL:-http://localhost:4402}
+      # Product analytics (PostHog EU). Empty = disabled; only captures after
+      # the visitor grants analytics consent on the marketing site.
+      NEXT_PUBLIC_POSTHOG_KEY: ${NEXT_PUBLIC_POSTHOG_KEY:-}
+      NEXT_PUBLIC_POSTHOG_HOST: ${NEXT_PUBLIC_POSTHOG_HOST:-https://eu.i.posthog.com}
+      # Kiosk is PARKED for launch (ADR 160): empty = false = kiosk dashboard
+      # surfaces stay dark. Mirrors the api's KIOSK_ENABLED kill-switch.
+      NEXT_PUBLIC_KIOSK_ENABLED: ${NEXT_PUBLIC_KIOSK_ENABLED:-}
+      NEXT_PUBLIC_CONTROLLED_UPLOADS_ENABLED: ${NEXT_PUBLIC_CONTROLLED_UPLOADS_ENABLED:-false}
+      # SAML SSO is DARK by default: empty = false = the settings SAML card and
+      # the login "Sign in with SSO" panel stay hidden (code ships either way).
+      NEXT_PUBLIC_SAML_ENABLED: ${NEXT_PUBLIC_SAML_ENABLED:-}
+      # Dev-only: exposes window.__designer (CanvasMount gates on this)
+      # so designer interactions are Playwright-verifiable. Dev compose
+      # only; the prod image never sets this.
+      NEXT_PUBLIC_E2E: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Server-ONLY (no NEXT_PUBLIC_ prefix ⇒ never sent to the browser). The
+      # admin-API reverse-proxy gateway (apps/web `/admin/gw/[...path]`) reaches
+      # the api over the internal Docker network and stamps every forwarded
+      # request with ADMIN_PROXY_SECRET (must MATCH the api's value above) so the
+      # api's AdminProxyGuard accepts it. This is how admin.vewport.com talks to
+      # the admin API without that API existing on the public api host.
+      ADMIN_API_INTERNAL_URL: ${ADMIN_API_INTERNAL_URL:-http://api:4000/v1}
+      ADMIN_PROXY_SECRET: ${ADMIN_PROXY_SECRET:-dev-admin-proxy-secret-change-in-production}
+    ports:
+      # The web dev script (apps/web/package.json) runs `next dev --port 4401`,
+      # so the container binds 4401 internally. Mapping 4401:4401 keeps host
+      # and container ports symmetric — Next isn't listening on 3000.
+      - "${WEB_HOST_PORT:-4401}:4401"
+    volumes:
+      - ./:/repo:cached
+      - web_node_modules:/repo/node_modules
+      - web_apps_node_modules:/repo/apps/web/node_modules
+      - web_next_cache:/repo/apps/web/.next
+    depends_on:
+      - api
+
+  player:
+    image: node:24-bookworm-slim
+    # Vite dev server — lean (~0.1 GiB observed).
+    mem_limit: 640m
+    working_dir: /repo/apps/player
+    # `vite.config.ts` already sets `server.host: true` so the dev server
+    # binds to 0.0.0.0 inside the container without the `-- --host` flag
+    # (the older flag chain produced `vite --port 4402 -- --host` which
+    # Vite mis-parses). Just `pnpm dev` runs the package.json script.
+    # Source-sync model (perf Phase 2.1, same as the api): apps/player/src +
+    # packages/shared-types/src (vite aliases shared-types to src) live in
+    # named volumes seeded at boot — Vite's chokidar gets native inotify
+    # there, so HMR finally works under `docker compose up --watch` (it was
+    # silently dead on the bind mount: no polling env, no inotify, zero file
+    # events). Plain `up -d` = boot-time snapshot, stale until restart.
+    command: ["sh", "-c", "find /repo/apps/player/src -mindepth 1 -delete && cp -a /seed/apps-player/src/. /repo/apps/player/src/ && find /repo/packages/shared-types/src -mindepth 1 -delete && cp -a /seed/shared-types/src/. /repo/packages/shared-types/src/ && corepack enable && corepack prepare pnpm@10.33.0 --activate && pnpm install --frozen-lockfile --filter '@vewport/player...' && pnpm --filter '@vewport/shared-types' run build && pnpm --filter '@vewport/player' run dev"]
+    environment:
+      NODE_ENV: development
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:4400/v1}
+      VITE_WS_URL: ${VITE_WS_URL:-http://localhost:4400}
+      # Dashboard origin for the pairing QR's claim deep link. Explicit in dev
+      # because the derived fallback strips `api.` from the API host — that
+      # yields bare `localhost` and loses the web app's :4401 port.
+      VITE_PORTAL_URL: ${VITE_PORTAL_URL:-http://localhost:4401}
+      VITE_APP_VERSION: 0.0.0-dev
+    ports:
+      # The player dev script (apps/player/package.json) runs `vite --port 4402`
+      # and `vite.config.ts` has `server.host: true` to bind 0.0.0.0. Mapping
+      # 4402:4402 keeps host and container ports symmetric.
+      - "${PLAYER_HOST_PORT:-4402}:4402"
+    volumes:
+      - ./:/repo:cached
+      - player_node_modules:/repo/node_modules
+      - player_apps_node_modules:/repo/apps/player/node_modules
+      - player_src:/repo/apps/player/src
+      - player_shared_types_src:/repo/packages/shared-types/src
+      - ./apps/player:/seed/apps-player:ro
+      - ./packages/shared-types:/seed/shared-types:ro
+    depends_on:
+      - api
+
+  # Standalone kiosk runtime (apps/kiosk) — renders first-party order-view
+  # templates (Tier-1 kiosk design system). Loaded by the player overlay in an
+  # iframe; it speaks the postMessage bridge and makes NO API calls of its own,
+  # so it depends on nothing. Vite dev on 4404 (4402=player, 4403=marketing);
+  # `vite.config.ts` sets host:true so the container binds 0.0.0.0.
+  kiosk:
+    image: node:24-bookworm-slim
+    # Opt-in service. The kiosk layer is PARKED for launch (ADR 160, dark
+    # behind KIOSK_ENABLED), so the runtime no longer starts with a plain
+    # `docker compose up`. Start it explicitly:
+    #   docker compose --profile kiosk up -d
+    profiles: ["kiosk"]
+    # Lean Vite dev server.
+    mem_limit: 640m
+    working_dir: /repo/apps/kiosk
+    # Source-sync model (perf Phase 2.1, same as api/player): kiosk src +
+    # shared-types src (vite alias → src) seeded into named volumes at boot;
+    # HMR needs `docker compose --profile kiosk up --watch`.
+    command: ["sh", "-c", "find /repo/apps/kiosk/src -mindepth 1 -delete && cp -a /seed/apps-kiosk/src/. /repo/apps/kiosk/src/ && find /repo/packages/shared-types/src -mindepth 1 -delete && cp -a /seed/shared-types/src/. /repo/packages/shared-types/src/ && corepack enable && corepack prepare pnpm@10.33.0 --activate && pnpm install --frozen-lockfile --filter '@vewport/kiosk...' && pnpm --filter '@vewport/kiosk' run dev"]
+    environment:
+      NODE_ENV: development
+      VITE_APP_VERSION: 0.0.0-dev
+    ports:
+      - "${KIOSK_HOST_PORT:-4404}:4404"
+    volumes:
+      - ./:/repo:cached
+      - kiosk_node_modules:/repo/node_modules
+      - kiosk_apps_node_modules:/repo/apps/kiosk/node_modules
+      - kiosk_src:/repo/apps/kiosk/src
+      - kiosk_shared_types_src:/repo/packages/shared-types/src
+      - ./apps/kiosk:/seed/apps-kiosk:ro
+      - ./packages/shared-types:/seed/shared-types:ro
+
+  # Hot-reload source syncer (perf Phase 2.1). The api/player/kiosk services
+  # compile from container-local named volumes (see their /seed comments) so
+  # tsc/vite get native inotify. This sidecar is the ONLY service carrying
+  # `develop.watch` rules, because compose watch refuses to monitor any path
+  # covered by a bind-mount source on the same service — and every app
+  # service bind-mounts the whole repo at /repo. dev-sync mounts NO binds,
+  # only the shared source volumes, so `docker compose watch` (or
+  # `up --watch`) tar-copies host edits into the volumes; inotify is
+  # per-inode in the shared VM kernel, so the app containers' watchers fire
+  # even though the write came from this container. Idle cost: one sleeping
+  # `sleep infinity` process, ~0 CPU.
+  dev-sync:
+    image: node:24-bookworm-slim
+    mem_limit: 64m
+    command: ["sleep", "infinity"]
+    volumes:
+      - api_src:/sync/api-src
+      - api_shared_types_src:/sync/api-shared-types-src
+      - player_src:/sync/player-src
+      - player_shared_types_src:/sync/player-shared-types-src
+      - kiosk_src:/sync/kiosk-src
+      - kiosk_shared_types_src:/sync/kiosk-shared-types-src
+    develop:
+      watch:
+        - action: sync
+          path: ./apps/api/src
+          target: /sync/api-src
+          ignore:
+            - "**/node_modules/**"
+            - "**/dist/**"
+        - action: sync
+          path: ./apps/player/src
+          target: /sync/player-src
+          ignore:
+            - "**/node_modules/**"
+            - "**/dist/**"
+        - action: sync
+          path: ./apps/kiosk/src
+          target: /sync/kiosk-src
+          ignore:
+            - "**/node_modules/**"
+            - "**/dist/**"
+        # Same host path fanned out to each consumer's private volume
+        # (per-service volumes on purpose — concurrent boot seeds into one
+        # shared volume would race).
+        - action: sync
+          path: ./packages/shared-types/src
+          target: /sync/api-shared-types-src
+          ignore:
+            - "**/node_modules/**"
+            - "**/dist/**"
+        - action: sync
+          path: ./packages/shared-types/src
+          target: /sync/player-shared-types-src
+          ignore:
+            - "**/node_modules/**"
+            - "**/dist/**"
+        - action: sync
+          path: ./packages/shared-types/src
+          target: /sync/kiosk-shared-types-src
+          ignore:
+            - "**/node_modules/**"
+            - "**/dist/**"
+
+  # Public marketing site at vewport.com (port 4403 locally).
+  # Standalone Next.js app; does NOT depend on the api — it's static-leaning
+  # content with deep links into the dashboard at app.vewport.com.
+  marketing:
+    image: node:24-bookworm-slim
+    # Opt-in service. The marketing site is independent of the dashboard
+    # stack, so it no longer starts with a plain `docker compose up` —
+    # that reclaims ~1 GiB when you're working on the app, not the site.
+    # Start it explicitly:  docker compose --profile marketing up -d
+    profiles: ["marketing"]
+    # `next dev` — observed ~0.9 GiB steady.
+    mem_limit: 1792m
+    working_dir: /repo/apps/marketing
+    command: ["sh", "-c", "corepack enable && corepack prepare pnpm@10.33.0 --activate && pnpm install --frozen-lockfile --filter '@vewport/marketing...' && pnpm --filter '@vewport/marketing' run dev"]
+    environment:
+      NODE_ENV: development
+      # Poll for file changes — Docker Desktop doesn't forward inotify
+      # from the host bind mount (see the web service for the rationale).
+      WATCHPACK_POLLING: "4000"
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "4000"
+      # Browser-side env. Marketing CTAs deep-link into the dashboard,
+      # so this MUST be the host-mapped app URL (browser, not container, sees it).
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:4401}
+      NEXT_PUBLIC_MARKETING_URL: ${NEXT_PUBLIC_MARKETING_URL:-http://localhost:4403}
+      # API origin the /contact form POSTs to (browser-side; include the /v1
+      # prefix). The form calls `${NEXT_PUBLIC_API_URL}/leads`.
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4400/v1}
+      NEXT_TELEMETRY_DISABLED: "1"
+    ports:
+      # `next dev --port 4403` binds 4403 inside the container; map symmetrically.
+      - "${MARKETING_HOST_PORT:-4403}:4403"
+    volumes:
+      - ./:/repo:cached
+      - marketing_node_modules:/repo/node_modules
+      - marketing_apps_node_modules:/repo/apps/marketing/node_modules
+      - marketing_next_cache:/repo/apps/marketing/.next
+
+volumes:
+  postgres_data:
+  redis_data:
+  storage_data:
+  api_node_modules:
+  api_apps_node_modules:
+  api_uploads:
+  # Container-local source volumes (perf Phase 2.1) — per-service on purpose:
+  # each service seeds its own copy at boot (concurrent seeds into a shared
+  # volume would race).
+  api_src:
+  api_shared_types_src:
+  player_src:
+  player_shared_types_src:
+  kiosk_src:
+  kiosk_shared_types_src:
+  web_node_modules:
+  web_apps_node_modules:
+  web_next_cache:
+  player_node_modules:
+  player_apps_node_modules:
+  kiosk_node_modules:
+  kiosk_apps_node_modules:
+  marketing_node_modules:
+  marketing_apps_node_modules:
+  marketing_next_cache:
+
+networks:
+  default: {}
+  storage-private:
+    internal: true

@@ -1,0 +1,23 @@
+# EditorConfig — cross-IDE baseline so whitespace/encoding never drift between
+# contributors. See docs/IGNORE_AND_TOOLING.md. Prettier (.prettierrc.json) owns
+# code formatting; this file owns the editor primitives Prettier does not.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+# Markdown: trailing whitespace can be a meaningful hard line break.
+[*.md]
+trim_trailing_whitespace = false
+
+# Makefiles require real tabs.
+[Makefile]
+indent_style = tab
+
+[*.{json,jsonc,yml,yaml,css,scss}]
+indent_size = 2

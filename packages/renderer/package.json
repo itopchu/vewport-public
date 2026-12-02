@@ -1,0 +1,28 @@
+{
+  "name": "@vewport/renderer",
+  "version": "0.0.1",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@vewport/animation-engine": "workspace:*",
+    "@vewport/shared-types": "workspace:*",
+    "hls.js": "^1.5.15",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "@types/qrcode": "^1.5.6",
+    "jsdom": "^24.0.0",
+    "typescript": "^5.3.0",
+    "vitest": "4.1.12"
+  }
+}

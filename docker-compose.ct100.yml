@@ -1,0 +1,144 @@
+# ============================================================
+# Vewport — ct100 deployment overrides
+#
+# Layered on top of docker-compose.prod.yml for the ct100 Proxmox
+# host. Ingress is the Cloudflare Tunnel (CT999) — there is no nginx
+# and no public 80/443. Each surface is published on a free ct100
+# port that a vewport.com tunnel hostname routes to:
+#
+#   vewport.com / www -> 8090 (marketing)
+#   app        -> 8091 (web)
+#   api        -> 8092 (api)
+#   play       -> 8093 (player)
+#   cdn        -> 8094 (authenticated private-media gateway)
+#   kiosk      -> 8095 (kiosk runtime — the player iframes it)
+#
+# Run:
+#   docker compose -p vewport \
+#     -f docker-compose.prod.yml -f docker-compose.ct100.yml \
+#     up -d postgres redis storage media-gateway api web player
+#
+# kiosk is PARKED for launch (ADR 160): it sits behind the opt-in
+# `kiosk` compose profile, so it must NOT be named on the CLI above
+# (explicitly naming a service auto-activates its profile). Re-light
+# it with:  docker compose ... --profile kiosk up -d
+# ============================================================
+services:
+  # ----------------------------------------------------------------
+  # TOKEN CUTOVER — re-applied 2026-06-14 WITH the gateway write-path fix
+  # (conf `media-gateway.conf.template`, commit ecbbc07). cdn.vewport.com ->
+  # media-gateway on :8094. The gateway now serves BOTH:
+  #   - cached token GET   /m/<token>/<key>        (public, edge-cacheable)
+  #   - presigned /signagecraft/ ops               (uploads + SIGNED reads)
+  # while REFUSING unsigned GET — so MinIO has no host port (de-exposed,
+  # private) yet media upload / recording / snapshot all work. Dark-tested
+  # on :8095 before this flip (PUT 200, signed GET 200, unsigned GET 403,
+  # token 200, OPTIONS 204+CORS).
+  #
+  # ROLLBACK (one step): re-add a `minio:` override with ports ['8094:9000'],
+  # change media-gateway below back to '8095:8080', set MEDIA_DELIVERY=presign
+  # in .env, then up -d minio media-gateway api.
+  # ----------------------------------------------------------------
+  media-gateway:
+    # cdn.vewport.com tunnel ingress -> here (:8094). MinIO is internal-only.
+    ports:
+      - '8094:8080'
+
+  api:
+    environment:
+      # Browser-facing media URLs must resolve publicly — the tunnel
+      # routes cdn.vewport.com to the gateway port above.
+      STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_ENDPOINT:-https://cdn.vewport.com}
+      # Token-delivery cutover: the api signs media URLs, so it needs the
+      # delivery mode + the gateway secret here (set in ct100 .env).
+      MEDIA_DELIVERY: ${MEDIA_DELIVERY:-token}
+      MEDIA_URL_SECRET: ${MEDIA_URL_SECRET:-}
+      # Template-source kiosk apps: the player iframes the kiosk runtime from
+      # this URL. The tunnel routes kiosk.vewport.com -> :8095 (kiosk service
+      # below). Empty/unset would fall back to the DEAD dev default
+      # http://localhost:4404 on real devices — so it defaults to the public
+      # hostname here (same pattern as STORAGE_PUBLIC_ENDPOINT above).
+      KIOSK_RUNTIME_URL: ${KIOSK_RUNTIME_URL:-https://kiosk.vewport.com}
+      # P2.1 mutual-confirmation pairing (claim-hijack defence). Wired here so it
+      # can be flipped from ct100 .env without a code change (gotcha #3: api env
+      # must be referenced in this override to reach the container). Default off;
+      # set PAIRING_REQUIRE_CONFIRMATION=true in .env to require the on-screen
+      # verification phrase on every pairing.
+      PAIRING_REQUIRE_CONFIRMATION: ${PAIRING_REQUIRE_CONFIRMATION:-false}
+      # Platform-admin console (admin.vewport.com) identity + Layer-2 Access.
+      # Re-declared in this override (same gotcha #3) so the admin secrets +
+      # bootstrap + optional CF origin-assertion vars actually reach the api
+      # container from the ct100 .env. DARK by default: empty admin secrets ⇒
+      # admin login returns 503; empty CF_ACCESS_* ⇒ Layer 2 off. Set
+      # ADMIN_JWT_SECRET + ADMIN_JWT_REFRESH_SECRET (each ≥32 chars, mutually
+      # distinct AND different from JWT_SECRET/JWT_REFRESH_SECRET — `openssl rand
+      # -hex 32`) to enable. See docs/EXTERNAL_PREREQS.md §8.
+      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:-}
+      ADMIN_JWT_REFRESH_SECRET: ${ADMIN_JWT_REFRESH_SECRET:-}
+      ADMIN_JWT_EXPIRES_IN: ${ADMIN_JWT_EXPIRES_IN:-15m}
+      ADMIN_JWT_REFRESH_EXPIRES_IN: ${ADMIN_JWT_REFRESH_EXPIRES_IN:-7d}
+      ADMIN_BOOTSTRAP_EMAIL: ${ADMIN_BOOTSTRAP_EMAIL:-}
+      ADMIN_BOOTSTRAP_PASSWORD: ${ADMIN_BOOTSTRAP_PASSWORD:-}
+      ADMIN_BOOTSTRAP_NAME: ${ADMIN_BOOTSTRAP_NAME:-}
+      # Admin-API reverse-proxy trust anchor (re-declared here per gotcha #3 so
+      # the value from ct100 .env reaches the api container). The /v1/admin/*
+      # surface 404s without this header — so it does NOT exist on api.vewport.com;
+      # only the admin.vewport.com gateway (web `/admin/gw/*`) can reach it. The
+      # web override below MUST carry the SAME value. `openssl rand -hex 32`.
+      ADMIN_PROXY_SECRET: ${ADMIN_PROXY_SECRET:-}
+      CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN:-}
+      CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
+
+  # The tenant + admin web app. app.vewport.com -> 8091; admin.vewport.com ALSO
+  # routes here (the in-app middleware confines `/admin/*` to the admin host and
+  # 404s it everywhere else). Re-declared (gotcha #3) so the server-only admin
+  # gateway env from ct100 .env reaches the container — without it the
+  # `/admin/gw/*` proxy can't authenticate to the internal admin API.
+  web:
+    environment:
+      ADMIN_API_INTERNAL_URL: ${ADMIN_API_INTERNAL_URL:-http://api:4000/v1}
+      ADMIN_PROXY_SECRET: ${ADMIN_PROXY_SECRET:-}
+
+  # The standalone kiosk runtime (apps/kiosk — static SPA the player iframes
+  # for template-source kiosk apps). kiosk.vewport.com tunnel ingress -> here
+  # (:8095, free since the media-gateway dark-test moved to 8094). The api's
+  # KIOSK_RUNTIME_URL above must point at the public hostname, or template
+  # kiosk apps keep falling back to the dead dev default localhost:4404.
+  kiosk:
+    ports:
+      - '8095:80'
+
+  # The marketing site. vewport.com / www route to 8090. Next.js 15 App
+  # Router, standalone output; locale routing via its middleware.
+  marketing:
+    image: vewport/marketing:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: docker/marketing.Dockerfile
+      args:
+        # The /contact form POSTs to ${NEXT_PUBLIC_API_URL}/leads — baked in at
+        # build time, so it must carry the public api origin incl. /v1.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.vewport.com/v1}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://app.vewport.com}
+        NEXT_PUBLIC_MARKETING_URL: ${NEXT_PUBLIC_MARKETING_URL:-https://vewport.com}
+        # Analytics + search verification — all inlined at build (empty =
+        # disabled). Set in the deploy .env and rebuild the image to apply.
+        NEXT_PUBLIC_GA_ID: ${NEXT_PUBLIC_GA_ID:-}
+        NEXT_PUBLIC_POSTHOG_KEY: ${NEXT_PUBLIC_POSTHOG_KEY:-}
+        NEXT_PUBLIC_POSTHOG_HOST: ${NEXT_PUBLIC_POSTHOG_HOST:-https://eu.i.posthog.com}
+        NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: ${NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION:-}
+        NEXT_PUBLIC_BING_SITE_VERIFICATION: ${NEXT_PUBLIC_BING_SITE_VERIFICATION:-}
+        NEXT_PUBLIC_YANDEX_VERIFICATION: ${NEXT_PUBLIC_YANDEX_VERIFICATION:-}
+    restart: unless-stopped
+    # INDEXNOW_KEY is read at RUNTIME by /indexnow-key.txt (not inlined), so it
+    # lives here, not in build args — no rebuild needed to rotate the key.
+    environment:
+      INDEXNOW_KEY: ${INDEXNOW_KEY:-}
+    ports:
+      - '8090:3000'
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://127.0.0.1:3000/']
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s

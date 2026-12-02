@@ -1,0 +1,8 @@
+# Local render scratch — headless-Chromium profile + logs created when
+# regenerating the preview PNGs (see README). Never committed.
+.cprofile/
+*.log
+
+# Generated preview PNGs (regenerate from the *.html via the headless-Chromium
+# command in README.md). Reference-only renders — not source, not committed.
+_*.png

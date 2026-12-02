@@ -1,0 +1,7 @@
+/* Front-end styles for the Vewport Player block. */
+.wp-block-vewport-player iframe {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	border: 0;
+}

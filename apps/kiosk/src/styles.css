@@ -1,0 +1,77 @@
+/*
+ * Kiosk runtime base styles + token layer.
+ *
+ * This is the kiosk design system's OWN token set — it mirrors the platform's
+ * visual language (dark-first, OKLCH-ish neutrals, an indigo accent) but is
+ * self-contained so the runtime ships without the dashboard's CSS. A KioskTheme
+ * overrides the `--k-*` custom properties at runtime (see theme.ts); everything
+ * below is the default look every template inherits.
+ */
+
+:root {
+  /* Brand / accent — overridden by KioskTheme.primaryColor / accentColor.
+     Default primary is indigo-600 so white-on-primary clears WCAG AA (4.5:1);
+     a lighter indigo (#6366f1) lands at 4.46 and fails. */
+  --k-primary: #4f46e5;
+  --k-primary-fg: #ffffff;
+  --k-accent: #22d3ee;
+
+  /* Surfaces (dark-first). */
+  --k-bg: #0b0b10;
+  --k-surface: #15151c;
+  --k-surface-2: #1d1d26;
+  --k-border: #2a2a36;
+
+  /* Text. */
+  --k-text: #f4f4f6;
+  --k-text-dim: #b6b6c2;
+  --k-text-faint: #8a8a98;
+
+  /* Status. */
+  --k-danger: #ef4444;
+  --k-soldout: #6b7280;
+
+  /* Density — overridden to 'compact' shrinks the scale. */
+  --k-gap: 1rem;
+  --k-pad: 1.25rem;
+  --k-radius: 16px;
+  --k-tap: 3.5rem; /* min touch target */
+  --k-font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --k-font-display: 'Space Grotesk', var(--k-font);
+}
+
+:root[data-density='compact'] {
+  --k-gap: 0.625rem;
+  --k-pad: 0.875rem;
+  --k-radius: 12px;
+  --k-tap: 2.75rem;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  margin: 0;
+  height: 100%;
+  width: 100%;
+}
+
+body {
+  background: var(--k-bg);
+  color: var(--k-text);
+  font-family: var(--k-font);
+  -webkit-font-smoothing: antialiased;
+  /* A kiosk is a fixed, non-scrolling touch surface; the views own their scroll. */
+  overflow: hidden;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--k-primary) 60%, transparent);
+  outline-offset: 2px;
+}

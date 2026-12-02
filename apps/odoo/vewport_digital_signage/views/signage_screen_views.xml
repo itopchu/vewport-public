@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Kanban view: card grid that mirrors the dashboard's "Screens"
+         page (apps/web). Each card shows the screen name, a status
+         pill (using the .sc-status-pill class defined in
+         vewport-backend.scss), the orientation + resolution, and
+         the currently-assigned design when present. -->
+    <record id="vewport_screen_view_kanban" model="ir.ui.view">
+        <field name="name">vewport.screen.kanban</field>
+        <field name="model">vewport.screen</field>
+        <field name="arch" type="xml">
+            <kanban class="o_kanban_dashboard o_vewport_app"
+                    default_order="name asc"
+                    create="false">
+                <!-- Kanban is this action's DEFAULT view, so it owns the
+                     zero-state a new operator actually sees. `display="always"`
+                     is what puts the button in the control panel with no
+                     record selected (web.KanbanView renders the
+                     `control-panel-always-buttons` slot only for header
+                     buttons carrying it); without the attribute the button
+                     lives in the selection bar and is unreachable at zero
+                     rows — which is exactly how the empty state came to
+                     advertise a button nobody could press. -->
+                <header>
+                    <button name="action_sync_screens"
+                            type="object"
+                            string="Sync from Vewport"
+                            class="oe_highlight"
+                            display="always"/>
+                </header>
+                <field name="name"/>
+                <field name="status"/>
+                <field name="orientation"/>
+                <field name="resolution_w"/>
+                <field name="resolution_h"/>
+                <field name="current_design_name"/>
+                <field name="last_seen_at"/>
+                <templates>
+                    <!-- Odoo 18+ renamed the kanban card template from
+                         "kanban-box" to "card". The old name throws
+                         "Missing 'card' template" at KanbanArchParser.
+                         Wrapper div is dropped — Odoo 19's card template
+                         IS the record root. -->
+                    <t t-name="card">
+                        <div>
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div>
+                                    <strong>
+                                        <field name="name"/>
+                                    </strong>
+                                </div>
+                                <span t-attf-class="sc-status-pill sc-status-#{record.status.raw_value}">
+                                    <t t-esc="record.status.value"/>
+                                </span>
+                            </div>
+                            <div class="small text-muted">
+                                <div>
+                                    <t t-esc="record.orientation.value"/>
+                                    · <t t-esc="record.resolution_w.value"/>×<t t-esc="record.resolution_h.value"/>
+                                </div>
+                                <div t-if="record.current_design_name.value" class="mt-1">
+                                    Playing: <strong><field name="current_design_name"/></strong>
+                                </div>
+                                <div t-if="record.last_seen_at.value" class="mt-1">
+                                    Last seen: <field name="last_seen_at"/>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <!-- List view: the at-a-glance list of screens in the org.
+         (Odoo 18 renamed `<tree>` to `<list>`; the old name is removed
+         in Odoo 19 — keep this as `<list>` and avoid the alias.) -->
+    <record id="vewport_screen_view_list" model="ir.ui.view">
+        <field name="name">vewport.screen.list</field>
+        <field name="model">vewport.screen</field>
+        <field name="arch" type="xml">
+            <list string="Screens"
+                  class="o_vewport_app"
+                  decoration-success="status == 'online'"
+                  decoration-warning="status == 'pairing'"
+                  decoration-muted="status == 'offline'"
+                  decoration-danger="status == 'error'">
+                <!-- `display="always"` keeps Sync in the control panel even
+                     with nothing selected; the default (selection-bar)
+                     placement is invisible on an empty list. -->
+                <header>
+                    <button name="action_sync_screens"
+                            type="object"
+                            string="Sync from Vewport"
+                            class="oe_highlight"
+                            display="always"/>
+                </header>
+                <field name="name"/>
+                <field name="status"/>
+                <field name="orientation"/>
+                <field name="resolution_w" string="Width"/>
+                <field name="resolution_h" string="Height"/>
+                <field name="current_design_name" string="Current design"/>
+                <field name="last_seen_at"/>
+                <field name="synced_at" optional="hide"/>
+                <field name="sc_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- Form view: everything we know about a single screen. -->
+    <record id="vewport_screen_view_form" model="ir.ui.view">
+        <field name="name">vewport.screen.form</field>
+        <field name="model">vewport.screen</field>
+        <field name="arch" type="xml">
+            <form string="Screen" class="o_vewport_app">
+                <header>
+                    <button name="action_sync_screens"
+                            type="object"
+                            string="Sync from Vewport"
+                            class="oe_highlight"/>
+                    <button name="action_open_designer"
+                            type="object"
+                            string="Open Designer"
+                            icon="fa-external-link"/>
+                    <field name="status"
+                           widget="statusbar"
+                           statusbar_visible="offline,pairing,online,error"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" readonly="1"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Device">
+                            <field name="sc_id" readonly="1"/>
+                            <field name="orientation" readonly="1"/>
+                            <field name="resolution_w" readonly="1"/>
+                            <field name="resolution_h" readonly="1"/>
+                        </group>
+                        <group string="Content">
+                            <field name="current_design_id" readonly="1"/>
+                            <field name="current_design_name" readonly="1"/>
+                            <field name="last_seen_at" readonly="1"/>
+                            <field name="synced_at" readonly="1"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Search view: status / orientation filters and group-bys.
+         Odoo 19 dropped the legacy `<group expand="0">` wrapper for
+         Group-By entries — filters with a `group_by` context now auto-
+         surface in the Group-By dropdown without needing a wrapper. -->
+    <record id="vewport_screen_view_search" model="ir.ui.view">
+        <field name="name">vewport.screen.search</field>
+        <field name="model">vewport.screen</field>
+        <field name="arch" type="xml">
+            <search string="Screens">
+                <field name="name"/>
+                <field name="sc_id"/>
+                <field name="current_design_name"/>
+                <filter name="filter_online"
+                        string="Online"
+                        domain="[('status', '=', 'online')]"/>
+                <filter name="filter_offline"
+                        string="Offline"
+                        domain="[('status', '=', 'offline')]"/>
+                <filter name="filter_pairing"
+                        string="Pairing"
+                        domain="[('status', '=', 'pairing')]"/>
+                <filter name="filter_error"
+                        string="Error"
+                        domain="[('status', '=', 'error')]"/>
+                <separator/>
+                <filter name="filter_landscape"
+                        string="Landscape"
+                        domain="[('orientation', '=', 'landscape')]"/>
+                <filter name="filter_portrait"
+                        string="Portrait"
+                        domain="[('orientation', '=', 'portrait')]"/>
+                <separator/>
+                <filter name="group_by_status"
+                        string="Status"
+                        context="{'group_by': 'status'}"/>
+                <filter name="group_by_orientation"
+                        string="Orientation"
+                        context="{'group_by': 'orientation'}"/>
+            </search>
+        </field>
+    </record>
+
+    <!-- Window action backing the Screens menu. -->
+    <record id="vewport_screen_action" model="ir.actions.act_window">
+        <field name="name">Screens</field>
+        <field name="res_model">vewport.screen</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="search_view_id" ref="vewport_screen_view_search"/>
+        <!-- The zero-state instruction must name a control that exists at
+             zero rows. It cannot BE that control: `web.ActionHelper`
+             renders this HTML with `<t t-out="props.noContentHelp"/>`, so
+             it lands in the DOM as inert markup — Odoo wires `type="object"`
+             buttons through the ViewButton component compiled from a view
+             arch, and nothing delegates clicks inside `.o_nocontent_help`.
+             A <button> here would look pressable and do nothing. The real
+             control is the `display="always"` header button on the kanban
+             and list views above, which is what this text points at. -->
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                No screens yet.
+            </p>
+            <p>
+                Press <b>Sync from Vewport</b> in the toolbar above to pull
+                the screens registered in your Vewport account.
+            </p>
+            <p>
+                Nothing happening? Add your API key under
+                <b>Digital Signage / Configuration / Settings</b> and press
+                <b>Test connection</b> there first.
+            </p>
+        </field>
+    </record>
+</odoo>

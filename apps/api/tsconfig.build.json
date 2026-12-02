@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "tsBuildInfoFile": null
+  },
+  // Watch-mode tuning (PERFORMANCE_PLAN Phase 2.3): `nest start --watch`
+  // (builder tsc) drives TypeScript's own watch host with THIS config.
+  // Excluding node_modules/dist from directory watching shrinks the watch +
+  // failed-lookup set that burns idle CPU; dynamicPriority backs off polls
+  // on files that never change. Measured effect documented in the plan.
+  "watchOptions": {
+    "watchFile": "useFsEvents",
+    "fallbackPolling": "dynamicPriority",
+    "excludeDirectories": ["**/node_modules", "dist"]
+  },
+  "exclude": ["node_modules", "dist", "test", "**/*.spec.ts", "**/*.e2e-spec.ts"]
+}

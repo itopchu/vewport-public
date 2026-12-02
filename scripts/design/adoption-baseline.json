@@ -1,0 +1,66 @@
+{
+  "$comment": "Adoption debt accepted at the time this gate landed. See the header of check-adoption.mjs. Regenerate with `node scripts/design/check-adoption.mjs --update-baseline` (prunes only). `exempt` is NOT debt — it is intent, and every entry needs a reason.",
+  "exempt": [
+    {
+      "id": "shared-export:apps/web/src/hooks/useTeam.ts#teamKeys",
+      "reason": "Query-key factory consumed internally by every hook in its own module (members/invitations/all clusters); components correctly reach it through those hooks, never directly. The export exists solely so tests can seed/assert the same cache keys without duplicating the key shapes (drift risk). Test-only importers are the correct state, not debt."
+    },
+    {
+      "id": "workspace-package:@vewport/mcp-server",
+      "reason": "Standalone process, not a library. package.json declares `bin: vewport-mcp` and it is launched over stdio by external MCP clients (Claude Desktop/Code, Cursor) against the /v1/agent API — no app or package is supposed to import it. Zero importers is the correct state, not debt."
+    },
+    {
+      "id": "workspace-package:@vewport/ui",
+      "reason": "Deliberate reserved seam, documented at packages/ui/src/index.ts:1-16. Shared primitives live in apps/web/src/components/shared/* until a SECOND app (player/marketing) needs them; the package, its tsconfig.base.json path-map, next.config.js transpilePackages entry and workspace:* dep are kept wired so the Rule 14 promotion ladder has somewhere to land. `export {}` keeps it a valid empty ES module. Retire the exemption the day something is promoted into it."
+    }
+  ],
+  "baseline": {
+    "css-token:--bp-expanded": "unadopted",
+    "css-token:--bp-large": "unadopted",
+    "css-token:--bp-medium": "unadopted",
+    "css-token:--brand-100": "unadopted",
+    "css-token:--brand-200": "unadopted",
+    "css-token:--brand-50": "unadopted",
+    "css-token:--brand-800": "unadopted",
+    "css-token:--brand-900": "unadopted",
+    "css-token:--brand-950": "unadopted",
+    "css-token:--error-700": "unadopted",
+    "css-token:--hover-tint": "unadopted",
+    "css-token:--info-700": "unadopted",
+    "css-token:--neutral-200": "unadopted",
+    "css-token:--neutral-600": "unadopted",
+    "css-token:--pressed-tint": "unadopted",
+    "css-token:--safe-right": "unadopted",
+    "css-token:--success-700": "unadopted",
+    "css-token:--touch-spacing-min": "unadopted",
+    "css-token:--touch-target-comfortable": "unadopted",
+    "css-token:--warning-700": "unadopted",
+    "shared-export:apps/web/src/components/shared/button.tsx#buttonVariants": "unadopted",
+    "shared-export:apps/web/src/components/shared/dialog.tsx#DialogOverlay": "unadopted",
+    "shared-export:apps/web/src/components/shared/dialog.tsx#DialogPortal": "unadopted",
+    "shared-export:apps/web/src/components/shared/dialog.tsx#DialogTrigger": "unadopted",
+    "shared-export:apps/web/src/components/shared/editor/EditorDeviceGate.tsx#EDITOR_MIN_WIDTH_PX": "unadopted",
+    "shared-export:apps/web/src/components/shared/editor/canvas-snap.ts#DEFAULT_MIN_SIZE": "unadopted",
+    "shared-export:apps/web/src/components/shared/skeletons.tsx#PageHeaderSkeleton": "unadopted",
+    "shared-export:apps/web/src/components/shared/skeletons.tsx#ToolbarSkeleton": "unadopted",
+    "shared-export:apps/web/src/hooks/useAlerts.ts#useClearAlertMutation": "unadopted",
+    "shared-export:apps/web/src/hooks/useCompositions.ts#useComposition": "unadopted",
+    "shared-export:apps/web/src/hooks/useCompositions.ts#useDeleteComposition": "unadopted",
+    "shared-export:apps/web/src/hooks/useCompositions.ts#useDuplicateComposition": "unadopted",
+    "shared-export:apps/web/src/hooks/useDashboardOverview.ts#useDashboardStats": "unadopted",
+    "shared-export:apps/web/src/hooks/useDesigns.ts#useBulkDesigns": "unadopted",
+    "shared-export:apps/web/src/hooks/useDesigns.ts#useDesign": "unadopted",
+    "shared-export:apps/web/src/hooks/usePlaylists.ts#useAddPlaylistItem": "unadopted",
+    "shared-export:apps/web/src/hooks/usePlaylists.ts#useRemovePlaylistItem": "unadopted",
+    "shared-export:apps/web/src/hooks/usePlaylists.ts#useReorderPlaylistItems": "unadopted",
+    "shared-export:apps/web/src/hooks/usePlaylists.ts#useUpdatePlaylist": "unadopted",
+    "shared-export:apps/web/src/hooks/usePlaylists.ts#useUpdatePlaylistItem": "unadopted",
+    "shared-export:apps/web/src/hooks/useTemplates.ts#TEMPLATES_PAGE_SIZE": "unadopted",
+    "shared-export:apps/web/src/hooks/useTemplates.ts#useCreateDesignFromTemplate": "unadopted",
+    "shared-export:apps/web/src/hooks/useTemplates.ts#useCreateTemplate": "unadopted",
+    "shared-export:apps/web/src/hooks/useTemplates.ts#useTemplate": "unadopted",
+    "shared-export:apps/web/src/hooks/useTemplates.ts#useUpdateTemplate": "unadopted",
+    "shared-export:apps/web/src/hooks/useVideoWalls.ts#VIDEO_WALLS_PAGE_SIZE": "unadopted",
+    "shared-export:apps/web/src/hooks/useVideoWalls.ts#useDeleteVideoWall": "unadopted"
+  }
+}

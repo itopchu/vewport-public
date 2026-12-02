@@ -1,0 +1,33 @@
+{
+  "$schema": "perf-budgets v1",
+  "$comments": "First-load JS budgets per route. Build fails if exceeded. Numbers are KB (kilobytes, 1024 bytes). Routes are matched against Next.js build-manifest keys (e.g. '/', '/login', '/dashboard'). Route groups like '(auth)' and '(dashboard)' are stripped by Next at build time and do not appear in the keys.",
+  "routes": {
+    "/": 250,
+    "/login": 220,
+    "/register": 232,
+    "/forgot-password": 220,
+    "/reset-password": 220,
+    "/verify-email": 220,
+    "/accept-invite": 220,
+    "/dashboard": 400,
+    "/designs": 450,
+    "/designs/[id]": 850,
+    "/screens": 370,
+    "/screens/[id]": 400,
+    "/screens/groups": 350,
+    "/media": 400,
+    "/playlists": 350,
+    "/playlists/[id]": 400,
+    "/schedules": 350,
+    "/schedules/[id]": 400,
+    "/templates": 350,
+    "/billing": 300,
+    "/team": 300,
+    "/settings": 300,
+    "/settings/api-keys": 300,
+    "/analytics": 400,
+    "/analytics/screens/[id]": 400,
+    "/analytics/proof-of-play": 400
+  },
+  "_default": 600
+}

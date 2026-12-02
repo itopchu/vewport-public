@@ -1,0 +1,24 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "vewport/player",
+	"version": "1.1.0",
+	"title": "Vewport Player",
+	"category": "embed",
+	"icon": "desktop",
+	"description": "Embed a Vewport digital signage screen.",
+	"keywords": ["signage", "vewport", "player", "embed"],
+	"textdomain": "vewport",
+	"supports": {
+		"html": false,
+		"align": ["wide", "full"]
+	},
+	"attributes": {
+		"screen_id": { "type": "string", "default": "" },
+		"width": { "type": "string", "default": "100%" },
+		"height": { "type": "string", "default": "400px" }
+	},
+	"editorScript": "file:./build/index.js",
+	"editorStyle": "file:./build/index.css",
+	"style": "file:./build/style-index.css"
+}

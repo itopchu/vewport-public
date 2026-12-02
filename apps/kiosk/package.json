@@ -1,0 +1,29 @@
+{
+  "name": "@vewport/kiosk",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Standalone interactive kiosk runtime — renders first-party order-view templates (Tier-1 kiosk design system). Loaded by the player overlay; talks to the host over the postMessage bridge.",
+  "scripts": {
+    "dev": "vite --port 4404",
+    "build": "tsc -p tsconfig.json && vite build",
+    "preview": "vite preview --port 4404",
+    "lint": "eslint \"src/**/*.{ts,tsx}\"",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@vewport/shared-types": "workspace:*",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
+    "@vitejs/plugin-react": "^4.2.0",
+    "jsdom": "^24.0.0",
+    "typescript": "^5.3.0",
+    "vite": "6.4.5",
+    "vitest": "4.1.12"
+  }
+}

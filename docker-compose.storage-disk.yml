@@ -1,0 +1,6 @@
+# Only a NEW or independently restored SeaweedFS directory. The storage
+# entrypoint refuses MinIO's .minio.sys marker; it never converts or deletes it.
+services:
+  storage:
+    volumes:
+      - ${STORAGE_DATA_DIR:?STORAGE_DATA_DIR must name the new or restored SeaweedFS directory}:/data

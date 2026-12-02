@@ -1,0 +1,47 @@
+# LEGACY MINIO ONLY. Not compatible with the ADR205 SeaweedFS base compose.
+# Preserve old volumes and this deployment history. For a new/restored SeaweedFS
+# disk use docker-compose.storage-disk.yml; never point it at MINIO_DATA_DIR.
+# ============================================================
+# Vewport — MinIO dedicated-disk overlay (OPT-IN)
+#
+# WHY: In the default prod stack, MinIO object data lives in the
+# `minio_data` named volume under /var/lib/docker on the SAME
+# filesystem as Postgres, Redis and the Docker engine. On a single
+# host that couples failure domains: media filling the disk can
+# ENOSPC the database = total outage (see docs/CAPACITY.md §5 and
+# docs/runbooks/minio-separate-disk.md).
+#
+# This overlay rebinds MinIO's /data onto a DEDICATED disk mounted
+# on the host, so object growth can never starve Postgres. It is
+# OPT-IN: the default stack is unchanged until you add this file to
+# the compose invocation. Nothing here activates on its own.
+#
+# ACTIVATE (only after the dedicated disk is mounted + data migrated —
+# follow docs/runbooks/minio-separate-disk.md):
+#
+#   export MINIO_DATA_DIR=/mnt/minio-data
+#   docker compose -p vewport \
+#     -f docker-compose.prod.yml \
+#     -f docker-compose.ct100.yml \
+#     -f docker-compose.minio-disk.yml \
+#     up -d minio
+#
+# VERIFY the bind resolved before `up -d` (the `:?` guard below fails
+# fast if MINIO_DATA_DIR is unset, so a half-configured deploy can't
+# silently fall back to the shared disk):
+#
+#   docker compose -p vewport \
+#     -f docker-compose.prod.yml -f docker-compose.ct100.yml \
+#     -f docker-compose.minio-disk.yml config | grep -A2 'minio' | grep /data
+#   # expect:  - /mnt/minio-data:/data   (NOT  minio_data:/data)
+#
+# The bind mount targets /data, the same container path the base
+# `minio_data:/data` mount uses, so Compose's merge replaces the
+# named-volume mount with this bind for the minio service.
+# ============================================================
+services:
+  minio:
+    volumes:
+      # `:?` → compose refuses to start if MINIO_DATA_DIR is empty,
+      # so this overlay can never silently no-op onto the shared disk.
+      - ${MINIO_DATA_DIR:?MINIO_DATA_DIR must point at the mounted dedicated MinIO disk, e.g. /mnt/minio-data}:/data

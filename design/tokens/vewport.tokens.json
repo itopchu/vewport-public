@@ -1,0 +1,417 @@
+{
+  "$description": "Vewport design tokens — the single source of truth for the apps/web color system and the mobile/foundation primitives. This file is W3C DTCG-flavored: every leaf carries a `$value` holding the EXACT CSS it emits (oklch(), var(), color-mix(), env(), …) and `$extensions.vewport.var` naming the custom property. scripts/design/build-tokens.mjs GENERATES the marked region of apps/web/src/styles/globals.css from this file. DO NOT hand-edit that region — edit here and run `make tokens`. The `no-raw-hex` lint forbids raw hex in components; raw color values live here only.",
+  "$extensions": {
+    "vewport": {
+      "generator": "scripts/design/build-tokens.mjs",
+      "target": "apps/web/src/styles/globals.css",
+      "emit": "css-custom-properties",
+      "format": "css-native ($value is verbatim CSS, not a DTCG primitive value)"
+    }
+  },
+
+  "hue": {
+    "$description": "1. Hue dials — one number per family. Rebrand by swapping these; everything downstream re-derives.",
+    "$extensions": { "vewport": { "selector": "root" } },
+    "brand":   { "$value": "263", "$type": "number", "$extensions": { "vewport": { "var": "--hue-brand" } } },
+    "success": { "$value": "152", "$type": "number", "$extensions": { "vewport": { "var": "--hue-success" } } },
+    "warning": { "$value": "78",  "$type": "number", "$extensions": { "vewport": { "var": "--hue-warning" } } },
+    "error":   { "$value": "25",  "$type": "number", "$extensions": { "vewport": { "var": "--hue-error" } } },
+    "info":    { "$value": "230", "$type": "number", "$extensions": { "vewport": { "var": "--hue-info" } } },
+    "neutral": { "$value": "264", "$type": "number", "$extensions": { "vewport": { "var": "--hue-neutral" } } }
+  },
+
+  "primitive": {
+    "$description": "2. Scale stops (OKLCH, perceptual L curve). Theme-invariant — a -500 of any family carries the same visual weight; mid/dark brand stops seat white text at AA.",
+    "$extensions": { "vewport": { "selector": "root" } },
+    "brand": {
+      "$description": "Brand scale 50→950.",
+      "50":  { "$value": "oklch(97% 0.018 var(--hue-brand))", "$type": "color", "$extensions": { "vewport": { "var": "--brand-50" } } },
+      "100": { "$value": "oklch(93% 0.038 var(--hue-brand))", "$type": "color", "$extensions": { "vewport": { "var": "--brand-100" } } },
+      "200": { "$value": "oklch(87% 0.075 var(--hue-brand))", "$type": "color", "$extensions": { "vewport": { "var": "--brand-200" } } },
+      "300": { "$value": "oklch(80% 0.120 var(--hue-brand))", "$type": "color", "$extensions": { "vewport": { "var": "--brand-300" } } },
+      "400": { "$value": "oklch(70% 0.170 var(--hue-brand))", "$type": "color", "$extensions": { "vewport": { "var": "--brand-400" } } },
+      "500": { "$value": "oklch(62% 0.205 var(--hue-brand))", "$type": "color", "$extensions": { "vewport": { "var": "--brand-500" } } },
+      "600": { "$value": "oklch(53% 0.205 var(--hue-brand))", "$type": "color", "$extensions": { "vewport": { "var": "--brand-600" } } },
+      "700": { "$value": "oklch(45% 0.175 var(--hue-brand))", "$type": "color", "$extensions": { "vewport": { "var": "--brand-700" } } },
+      "800": { "$value": "oklch(38% 0.140 var(--hue-brand))", "$type": "color", "$extensions": { "vewport": { "var": "--brand-800" } } },
+      "900": { "$value": "oklch(30% 0.105 var(--hue-brand))", "$type": "color", "$extensions": { "vewport": { "var": "--brand-900" } } },
+      "950": { "$value": "oklch(22% 0.075 var(--hue-brand))", "$type": "color", "$extensions": { "vewport": { "var": "--brand-950" } } }
+    },
+    "neutral": {
+      "$description": "Neutral scale 50→950 — subtly tinted toward the neutral hue, never fully desaturated.",
+      "50":  { "$value": "oklch(98% 0.004 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--neutral-50" } } },
+      "100": { "$value": "oklch(95% 0.006 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--neutral-100" } } },
+      "200": { "$value": "oklch(89% 0.009 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--neutral-200" } } },
+      "300": { "$value": "oklch(82% 0.012 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--neutral-300" } } },
+      "400": { "$value": "oklch(72% 0.015 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--neutral-400" } } },
+      "500": { "$value": "oklch(62% 0.016 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--neutral-500" } } },
+      "600": { "$value": "oklch(50% 0.016 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--neutral-600" } } },
+      "700": { "$value": "oklch(38% 0.014 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--neutral-700" } } },
+      "800": { "$value": "oklch(27% 0.012 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--neutral-800" } } },
+      "900": { "$value": "oklch(19% 0.010 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--neutral-900" } } },
+      "950": { "$value": "oklch(13% 0.008 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--neutral-950" } } }
+    },
+    "status": {
+      "$description": "Status families — 300/500/700 stops for success, warning, error, info.",
+      "success-300": { "$value": "oklch(82% 0.135 var(--hue-success))", "$type": "color", "$extensions": { "vewport": { "var": "--success-300" } } },
+      "success-500": { "$value": "oklch(64% 0.165 var(--hue-success))", "$type": "color", "$extensions": { "vewport": { "var": "--success-500" } } },
+      "success-700": { "$value": "oklch(48% 0.140 var(--hue-success))", "$type": "color", "$extensions": { "vewport": { "var": "--success-700" } } },
+      "warning-300": { "$value": "oklch(88% 0.130 var(--hue-warning))", "$type": "color", "$extensions": { "vewport": { "var": "--warning-300" } } },
+      "warning-500": { "$value": "oklch(78% 0.150 var(--hue-warning))", "$type": "color", "$extensions": { "vewport": { "var": "--warning-500" } } },
+      "warning-700": { "$value": "oklch(60% 0.130 var(--hue-warning))", "$type": "color", "$extensions": { "vewport": { "var": "--warning-700" } } },
+      "error-300":   { "$value": "oklch(80% 0.140 var(--hue-error))",   "$type": "color", "$extensions": { "vewport": { "var": "--error-300" } } },
+      "error-500":   { "$value": "oklch(64% 0.200 var(--hue-error))",   "$type": "color", "$extensions": { "vewport": { "var": "--error-500" } } },
+      "error-700":   { "$value": "oklch(50% 0.175 var(--hue-error))",   "$type": "color", "$extensions": { "vewport": { "var": "--error-700" } } },
+      "info-300":    { "$value": "oklch(82% 0.115 var(--hue-info))",    "$type": "color", "$extensions": { "vewport": { "var": "--info-300" } } },
+      "info-500":    { "$value": "oklch(65% 0.165 var(--hue-info))",    "$type": "color", "$extensions": { "vewport": { "var": "--info-500" } } },
+      "info-700":    { "$value": "oklch(48% 0.150 var(--hue-info))",    "$type": "color", "$extensions": { "vewport": { "var": "--info-700" } } }
+    }
+  },
+
+  "semantic": {
+    "$description": "3. Semantic tokens — DARK theme (default). Components consume ONLY these; the scale stays an implementation detail.",
+    "$extensions": { "vewport": { "selector": "root" } },
+    "surface": {
+      "$description": "Surfaces — higher stop = lighter surface.",
+      "base": { "$value": "var(--neutral-950)", "$type": "color", "$extensions": { "vewport": { "var": "--surface-base" } } },
+      "1":    { "$value": "var(--neutral-900)", "$type": "color", "$extensions": { "vewport": { "var": "--surface-1" } } },
+      "2":    { "$value": "var(--neutral-800)", "$type": "color", "$extensions": { "vewport": { "var": "--surface-2" } } },
+      "3":    { "$value": "var(--neutral-700)", "$type": "color", "$extensions": { "vewport": { "var": "--surface-3" } } }
+    },
+    "text": {
+      "$description": "Text — tuned for AA on surface-base..surface-3 (the full elevation ladder): text-1 ≈ 16:1, text-2 ≈ 8:1, text-3 ≥ 4.5:1.",
+      "1":        { "$value": "var(--neutral-50)",                  "$type": "color", "$extensions": { "vewport": { "var": "--text-1" } } },
+      "2":        { "$value": "var(--neutral-300)",                 "$type": "color", "$extensions": { "vewport": { "var": "--text-2" } } },
+      "3":        { "$value": "oklch(76% 0.015 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--text-3" } } },
+      "on-brand": { "$value": "oklch(99% 0.004 var(--hue-brand))",  "$type": "color", "$extensions": { "vewport": { "var": "--text-on-brand" } } }
+    },
+    "border": {
+      "$description": "Borders.",
+      "1": { "$value": "var(--neutral-800)", "$type": "color", "$extensions": { "vewport": { "var": "--border-1" } } },
+      "2": { "$value": "var(--neutral-700)", "$type": "color", "$extensions": { "vewport": { "var": "--border-2" } } },
+      "3": { "$value": "var(--brand-400)",   "$type": "color", "$extensions": { "vewport": { "var": "--border-3" } } }
+    },
+    "accent": {
+      "$description": "Brand — `--accent` seats white text (a darker brand stop, white-on-accent ≥ 4.5:1); `--accent-text` is the lighter link stop that meets AA as foreground.",
+      "accent":        { "$value": "var(--brand-600)",                                          "$type": "color", "$extensions": { "vewport": { "var": "--accent" } } },
+      "accent-strong": { "$value": "var(--brand-700)",                                          "$type": "color", "$extensions": { "vewport": { "var": "--accent-strong" } } },
+      "accent-text":   { "$value": "var(--brand-400)",                                          "$type": "color", "$extensions": { "vewport": { "var": "--accent-text" } } },
+      "accent-soft":   { "$value": "color-mix(in oklch, var(--brand-500) 16%, transparent)",    "$type": "color", "$extensions": { "vewport": { "var": "--accent-soft" } } },
+      "accent-on":     { "$value": "var(--text-on-brand)",                                      "$type": "color", "$extensions": { "vewport": { "var": "--accent-on" } } },
+      "accent-ring":   { "$value": "color-mix(in oklch, var(--brand-400) 55%, transparent)",    "$type": "color", "$extensions": { "vewport": { "var": "--accent-ring" } } },
+      "accent-hover":  { "$value": "var(--accent-strong)",                                      "$type": "color", "$extensions": { "vewport": { "var": "--accent-hover" } } }
+    },
+    "danger": {
+      "$description": "Destructive fill — a dark error stop tuned for white-on-danger ≥ 4.5:1.",
+      "danger":    { "$value": "oklch(50% 0.18 var(--hue-error))",    "$type": "color", "$extensions": { "vewport": { "var": "--danger" } } },
+      "danger-on": { "$value": "oklch(99% 0.004 var(--hue-error))",   "$type": "color", "$extensions": { "vewport": { "var": "--danger-on" } } }
+    },
+    "tone": {
+      "$description": "Tone pairs (Badge / status pills) — DARK: light text on a dark-ish tint.",
+      "neutral-bg": { "$value": "color-mix(in oklch, var(--neutral-500) 14%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--tone-neutral-bg" } } },
+      "neutral-fg": { "$value": "var(--text-2)",                                            "$type": "color", "$extensions": { "vewport": { "var": "--tone-neutral-fg" } } },
+      "brand-bg":   { "$value": "var(--accent-soft)",                                       "$type": "color", "$extensions": { "vewport": { "var": "--tone-brand-bg" } } },
+      "brand-fg":   { "$value": "var(--brand-300)",                                         "$type": "color", "$extensions": { "vewport": { "var": "--tone-brand-fg" } } },
+      "success-bg": { "$value": "color-mix(in oklch, var(--success-500) 14%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--tone-success-bg" } } },
+      "success-fg": { "$value": "var(--success-300)",                                       "$type": "color", "$extensions": { "vewport": { "var": "--tone-success-fg" } } },
+      "warning-bg": { "$value": "color-mix(in oklch, var(--warning-500) 14%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--tone-warning-bg" } } },
+      "warning-fg": { "$value": "var(--warning-300)",                                       "$type": "color", "$extensions": { "vewport": { "var": "--tone-warning-fg" } } },
+      "error-bg":   { "$value": "color-mix(in oklch, var(--error-500) 14%, transparent)",   "$type": "color", "$extensions": { "vewport": { "var": "--tone-error-bg" } } },
+      "error-fg":   { "$value": "var(--error-300)",                                         "$type": "color", "$extensions": { "vewport": { "var": "--tone-error-fg" } } },
+      "info-bg":    { "$value": "color-mix(in oklch, var(--info-500) 14%, transparent)",    "$type": "color", "$extensions": { "vewport": { "var": "--tone-info-bg" } } },
+      "info-fg":    { "$value": "var(--info-300)",                                          "$type": "color", "$extensions": { "vewport": { "var": "--tone-info-fg" } } }
+    },
+    "state": {
+      "$description": "State tints — mixed from currentColor so any element derives its own hover/pressed.",
+      "hover-tint":   { "$value": "color-mix(in oklch, currentColor 8%, transparent)",  "$type": "color", "$extensions": { "vewport": { "var": "--hover-tint" } } },
+      "pressed-tint": { "$value": "color-mix(in oklch, currentColor 14%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--pressed-tint" } } }
+    },
+    "sidebar": {
+      "$description": "Sidebar specifics.",
+      "bg":               { "$value": "var(--surface-1)",                                        "$type": "color", "$extensions": { "vewport": { "var": "--sidebar-bg" } } },
+      "divider":          { "$value": "color-mix(in oklch, var(--neutral-700) 60%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--sidebar-divider" } } },
+      "section-label":    { "$value": "var(--text-3)",                                           "$type": "color", "$extensions": { "vewport": { "var": "--sidebar-section-label" } } },
+      "item":             { "$value": "var(--text-2)",                                           "$type": "color", "$extensions": { "vewport": { "var": "--sidebar-item" } } },
+      "item-hover-bg":    { "$value": "color-mix(in oklch, var(--neutral-100) 6%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--sidebar-item-hover-bg" } } },
+      "item-active-bg":   { "$value": "var(--accent-soft)",                                      "$type": "color", "$extensions": { "vewport": { "var": "--sidebar-item-active-bg" } } },
+      "item-active-fg":   { "$value": "var(--brand-300)",                                        "$type": "color", "$extensions": { "vewport": { "var": "--sidebar-item-active-fg" } } },
+      "item-active-rail": { "$value": "var(--accent)",                                           "$type": "color", "$extensions": { "vewport": { "var": "--sidebar-item-active-rail" } } }
+    },
+    "elevation": {
+      "$description": "Elevation ladder (DARK) — 1 resting card · 2 dropdown/hover lift · 3 popover/sticky · 4 drawer/sheet · 5 modal. Each step is an AMBIENT layer (wide, soft, further down) plus a tighter KEY layer (the contact shadow); light comes from above, so every offset is +Y and the spread goes negative as the blur grows. DARK USES PURE BLACK AT 4–6x THE LIGHT ALPHA: a 10%-black shadow over --surface-base (13% L) measures 1.004:1 — invisible — while the same 10% over white measures 1.245:1. These alphas make the shadow read where a dark theme can actually show it (over --surface-2/--surface-3 content, 1.19:1 → 1.80:1); a card resting straight on --surface-base is still separated by surface lightness + --border-1, which is the correct dark-theme idiom. Blur radii also run wider than light: a broad gradient of slightly-darker reads as depth where a hard edge just merges.",
+      "1": { "$value": "0 1px 3px 0 color-mix(in oklch, black 40%, transparent), 0 1px 2px -1px color-mix(in oklch, black 48%, transparent)",       "$type": "shadow", "$extensions": { "vewport": { "var": "--elev-1" } } },
+      "2": { "$value": "0 4px 10px -2px color-mix(in oklch, black 46%, transparent), 0 2px 4px -2px color-mix(in oklch, black 52%, transparent)",   "$type": "shadow", "$extensions": { "vewport": { "var": "--elev-2" } } },
+      "3": { "$value": "0 8px 20px -4px color-mix(in oklch, black 52%, transparent), 0 3px 6px -3px color-mix(in oklch, black 56%, transparent)",   "$type": "shadow", "$extensions": { "vewport": { "var": "--elev-3" } } },
+      "4": { "$value": "0 16px 40px -8px color-mix(in oklch, black 58%, transparent), 0 6px 12px -6px color-mix(in oklch, black 60%, transparent)", "$type": "shadow", "$extensions": { "vewport": { "var": "--elev-4" } } },
+      "5": { "$value": "0 28px 64px -12px color-mix(in oklch, black 66%, transparent), 0 10px 20px -10px color-mix(in oklch, black 64%, transparent)", "$type": "shadow", "$extensions": { "vewport": { "var": "--elev-5" } } }
+    },
+    "scrim": {
+      "$description": "Scrims / overlay veils (DARK) — replaces the ad-hoc bg-black/40..70 literals. `subtle` = dismissible peek layers (media hover, disabled canvas), the bare token = the standard modal/drawer backdrop, `strong` = fullscreen lightbox / immersive preview. DARK RUNS HEAVIER THAN LIGHT ON PURPOSE: black over a 13%-L page dims it by only 1.02:1, so in dark a scrim's whole job is muting mid-tone CONTENT (cards and media at --surface-2/3), which needs the extra alpha; in light the same veil at half the alpha already dims the page 2.1:1–3.3:1 and going further just deadens it.",
+      "subtle": { "$value": "color-mix(in oklch, black 45%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--scrim-subtle" } } },
+      "scrim":  { "$value": "color-mix(in oklch, black 65%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--scrim" } } },
+      "strong": { "$value": "color-mix(in oklch, black 82%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--scrim-strong" } } }
+    },
+    "gradient": {
+      "$description": "Gradients (DARK) — derived from the brand scale so they cannot drift off-hue (every stop resolves through --hue-brand = 263). `accent` is the filled CTA/header sweep, `accent-soft` the translucent card wash, `hero` the auth/marquee aurora that currently ships as hand-authored rgba().",
+      "accent":      { "$value": "linear-gradient(135deg, var(--brand-500) 0%, var(--brand-700) 100%)",                                                                                                                                                    "$type": "gradient", "$extensions": { "vewport": { "var": "--gradient-accent" } } },
+      "accent-soft": { "$value": "linear-gradient(135deg, color-mix(in oklch, var(--brand-500) 18%, transparent) 0%, transparent 100%)",                                                                                                                   "$type": "gradient", "$extensions": { "vewport": { "var": "--gradient-accent-soft" } } },
+      "hero":        { "$value": "radial-gradient(ellipse 60% 60% at 50% 0%, color-mix(in oklch, var(--brand-600) 20%, transparent), transparent 70%), radial-gradient(ellipse 50% 40% at 50% 100%, color-mix(in oklch, var(--info-500) 12%, transparent), transparent 70%)", "$type": "gradient", "$extensions": { "vewport": { "var": "--gradient-hero" } } }
+    }
+  },
+
+  "alias": {
+    "$description": "Backwards-compat aliases. Existing components reference these names; aliases route them through the new system. UX program Phase 8 (ADR 195) retired 4 of the original 19 (accent-secondary, color-info, text-inverse, border-hover) after confirming zero/small, safely-migratable consumer counts; the remaining 15 are each hundreds of call sites deep across apps/web + packages with no canonical Tailwind utility surface to migrate onto yet — see UI_DESIGN_SYSTEM.md §9 for the remainder and the follow-up this needs.",
+    "$extensions": { "vewport": { "selector": "root" } },
+    "bg-primary":            { "$value": "var(--surface-base)",                              "$type": "color", "$extensions": { "vewport": { "var": "--bg-primary" } } },
+    "bg-secondary":          { "$value": "var(--surface-1)",                                 "$type": "color", "$extensions": { "vewport": { "var": "--bg-secondary" } } },
+    "bg-tertiary":           { "$value": "var(--surface-2)",                                 "$type": "color", "$extensions": { "vewport": { "var": "--bg-tertiary" } } },
+    "bg-elevated":           { "$value": "var(--surface-3)",                                 "$type": "color", "$extensions": { "vewport": { "var": "--bg-elevated" } } },
+    "accent-primary":        { "$value": "var(--accent)",                                    "$type": "color", "$extensions": { "vewport": { "var": "--accent-primary" } } },
+    "accent-primary-hover":  { "$value": "color-mix(in oklch, var(--accent) 88%, white)",    "$type": "color", "$extensions": { "vewport": { "var": "--accent-primary-hover" } } },
+    "accent-primary-muted":  { "$value": "var(--accent-soft)",                               "$type": "color", "$extensions": { "vewport": { "var": "--accent-primary-muted" } } },
+    "color-success":         { "$value": "var(--success-500)",                               "$type": "color", "$extensions": { "vewport": { "var": "--color-success" } } },
+    "color-warning":         { "$value": "var(--warning-500)",                               "$type": "color", "$extensions": { "vewport": { "var": "--color-warning" } } },
+    "color-error":           { "$value": "var(--error-500)",                                 "$type": "color", "$extensions": { "vewport": { "var": "--color-error" } } },
+    "text-primary":          { "$value": "var(--text-1)",                                    "$type": "color", "$extensions": { "vewport": { "var": "--text-primary" } } },
+    "text-secondary":        { "$value": "var(--text-2)",                                    "$type": "color", "$extensions": { "vewport": { "var": "--text-secondary" } } },
+    "text-tertiary":         { "$value": "var(--text-3)",                                    "$type": "color", "$extensions": { "vewport": { "var": "--text-tertiary" } } },
+    "border-default":        { "$value": "var(--border-1)",                                  "$type": "color", "$extensions": { "vewport": { "var": "--border-default" } } },
+    "border-focus":          { "$value": "var(--border-3)",                                  "$type": "color", "$extensions": { "vewport": { "var": "--border-focus" } } }
+  },
+
+  "effect": {
+    "$description": "Pasteboard + glows. The pasteboard is a deliberately theme-INDEPENDENT, fully-opaque neutral grey behind every editor canvas (it also guards against a flash during wheel-zoom), so it is the one allowed raw hex.",
+    "$extensions": { "vewport": { "selector": "root" } },
+    "pasteboard":     { "$value": "#52525b",                                                          "$type": "color",  "$extensions": { "vewport": { "var": "--bg-canvas-pasteboard" } } },
+    "glow-primary":   { "$value": "0 0 20px color-mix(in oklch, var(--accent) 30%, transparent)",      "$type": "shadow", "$extensions": { "vewport": { "var": "--glow-primary" } } },
+    "glow-secondary": { "$value": "0 0 20px color-mix(in oklch, var(--info-500) 30%, transparent)", "$type": "shadow", "$extensions": { "vewport": { "var": "--glow-secondary" } } },
+    "glow-success":   { "$value": "0 0 20px color-mix(in oklch, var(--success-500) 30%, transparent)", "$type": "shadow", "$extensions": { "vewport": { "var": "--glow-success" } } }
+  },
+
+  "foundation": {
+    "$description": "Foundation primitives — theme-INVARIANT geometry (anything whose value is the same in dark and light belongs here; anything that must change ink per theme belongs in semantic/semanticLight instead). Spacing (8pt grid + 4px half-step), touch targets, safe-area insets, breakpoints (informational; @media can't read vars, so MOBILE.md maps these to Tailwind sm/md/lg), z-index layering, radii, motion, the type ladder (font-size / font-weight / line-height / letter-spacing), opacity, blur, border widths, icon sizes, and focus-ring geometry. rem-based so browser zoom + a11y scaling work — except the four cases where a device pixel is the point (border widths, focus-ring width/offset, blur radii, breakpoints), each justified at its own group. See docs/MOBILE.md and docs/UI_DESIGN_SYSTEM.md.",
+    "$extensions": { "vewport": { "selector": "root" } },
+    "space": {
+      "$description": "Spacing scale — 8pt grid (0.5rem) with a 4px (0.25rem) half-step for icons / fine alignment.",
+      "2xs": { "$value": "0.25rem", "$type": "dimension", "$extensions": { "vewport": { "var": "--space-2xs" } } },
+      "xs":  { "$value": "0.5rem",  "$type": "dimension", "$extensions": { "vewport": { "var": "--space-xs" } } },
+      "sm":  { "$value": "0.75rem", "$type": "dimension", "$extensions": { "vewport": { "var": "--space-sm" } } },
+      "md":  { "$value": "1rem",    "$type": "dimension", "$extensions": { "vewport": { "var": "--space-md" } } },
+      "lg":  { "$value": "1.5rem",  "$type": "dimension", "$extensions": { "vewport": { "var": "--space-lg" } } },
+      "xl":  { "$value": "2rem",    "$type": "dimension", "$extensions": { "vewport": { "var": "--space-xl" } } },
+      "2xl": { "$value": "3rem",    "$type": "dimension", "$extensions": { "vewport": { "var": "--space-2xl" } } },
+      "3xl": { "$value": "4rem",    "$type": "dimension", "$extensions": { "vewport": { "var": "--space-3xl" } } }
+    },
+    "touch": {
+      "$description": "Touch targets — min is 2.75rem (44px, Apple/AAA) which exceeds the WCAG 2.2 AA 24px floor; comfortable is 3rem (48px, Material); min spacing 0.5rem (8px). Padding counts toward the hit area.",
+      "target-min":         { "$value": "2.75rem", "$type": "dimension", "$extensions": { "vewport": { "var": "--touch-target-min" } } },
+      "target-comfortable": { "$value": "3rem",    "$type": "dimension", "$extensions": { "vewport": { "var": "--touch-target-comfortable" } } },
+      "spacing-min":        { "$value": "0.5rem",  "$type": "dimension", "$extensions": { "vewport": { "var": "--touch-spacing-min" } } }
+    },
+    "safe-area": {
+      "$description": "Safe-area insets — for sticky headers / bottom nav / FAB / bottom-sheets on notched devices. Apply with `viewport-fit=cover` set in the viewport meta.",
+      "top":    { "$value": "env(safe-area-inset-top, 0px)",    "$type": "dimension", "$extensions": { "vewport": { "var": "--safe-top" } } },
+      "right":  { "$value": "env(safe-area-inset-right, 0px)",  "$type": "dimension", "$extensions": { "vewport": { "var": "--safe-right" } } },
+      "bottom": { "$value": "env(safe-area-inset-bottom, 0px)", "$type": "dimension", "$extensions": { "vewport": { "var": "--safe-bottom" } } },
+      "left":   { "$value": "env(safe-area-inset-left, 0px)",   "$type": "dimension", "$extensions": { "vewport": { "var": "--safe-left" } } }
+    },
+    "breakpoint": {
+      "$description": "Breakpoints (informational — exposed for JS/getComputedStyle; CSS @media cannot read custom properties). Compact 0–599, Medium 600–839, Expanded 840–1199, Large 1200+. MOBILE.md maps these onto Tailwind's existing sm(640)/md(768)/lg(1024) so the migration does not reflow current sm:/md: usage.",
+      "medium":   { "$value": "600px",  "$type": "dimension", "$extensions": { "vewport": { "var": "--bp-medium" } } },
+      "expanded": { "$value": "840px",  "$type": "dimension", "$extensions": { "vewport": { "var": "--bp-expanded" } } },
+      "large":    { "$value": "1200px", "$type": "dimension", "$extensions": { "vewport": { "var": "--bp-large" } } }
+    },
+    "z": {
+      "$description": "Z-index layering scale — use these named layers for the mobile drawer, bottom-sheet, sticky bars, and overlays instead of ad-hoc z values.",
+      "dropdown": { "$value": "1000", "$type": "number", "$extensions": { "vewport": { "var": "--z-dropdown" } } },
+      "sticky":   { "$value": "1100", "$type": "number", "$extensions": { "vewport": { "var": "--z-sticky" } } },
+      "drawer":   { "$value": "1200", "$type": "number", "$extensions": { "vewport": { "var": "--z-drawer" } } },
+      "modal":    { "$value": "1300", "$type": "number", "$extensions": { "vewport": { "var": "--z-modal" } } },
+      "popover":  { "$value": "1400", "$type": "number", "$extensions": { "vewport": { "var": "--z-popover" } } },
+      "toast":    { "$value": "1500", "$type": "number", "$extensions": { "vewport": { "var": "--z-toast" } } },
+      "tooltip":  { "$value": "1600", "$type": "number", "$extensions": { "vewport": { "var": "--z-tooltip" } } }
+    },
+    "radius": {
+      "$description": "Corner radii — mirrors the literals in apps/web/tailwind.config.ts (follow-up: wire Tailwind to consume these).",
+      "sm": { "$value": "0.375rem", "$type": "dimension", "$extensions": { "vewport": { "var": "--radius-sm" } } },
+      "md": { "$value": "0.5rem",   "$type": "dimension", "$extensions": { "vewport": { "var": "--radius-md" } } },
+      "lg": { "$value": "0.75rem",  "$type": "dimension", "$extensions": { "vewport": { "var": "--radius-lg" } } },
+      "xl": { "$value": "1rem",     "$type": "dimension", "$extensions": { "vewport": { "var": "--radius-xl" } } }
+    },
+    "motion": {
+      "$description": "Motion — durations + easings. Entrances ease-out (matches the Tailwind keyframe easing cubic-bezier(0,0,0.2,1)), exits ease-in. Respect prefers-reduced-motion (handled globally in globals.css).",
+      "dur-fast":   { "$value": "150ms", "$type": "duration", "$extensions": { "vewport": { "var": "--dur-fast" } } },
+      "dur-base":   { "$value": "200ms", "$type": "duration", "$extensions": { "vewport": { "var": "--dur-base" } } },
+      "dur-slow":   { "$value": "300ms", "$type": "duration", "$extensions": { "vewport": { "var": "--dur-slow" } } },
+      "dur-slower": { "$value": "450ms", "$type": "duration", "$extensions": { "vewport": { "var": "--dur-slower" } } },
+      "ease-out":   { "$value": "cubic-bezier(0, 0, 0.2, 1)",   "$type": "cubicBezier", "$extensions": { "vewport": { "var": "--ease-out" } } },
+      "ease-in":    { "$value": "cubic-bezier(0.4, 0, 1, 1)",   "$type": "cubicBezier", "$extensions": { "vewport": { "var": "--ease-in" } } },
+      "ease-in-out":{ "$value": "cubic-bezier(0.4, 0, 0.2, 1)", "$type": "cubicBezier", "$extensions": { "vewport": { "var": "--ease-in-out" } } }
+    },
+
+    "font-size": {
+      "$description": "Type ladder — MIRRORS apps/web/tailwind.config.ts theme.extend.fontSize EXACTLY, value for value, so wiring Tailwind to these tokens is a pure single-sourcing move with zero visual change. Note what is deliberately NOT here: the config overrides fontSize with BARE strings, which drops Tailwind's paired default line-heights, so `text-xs` in this app sets font-size only. Reproducing that faithfully means these tokens carry a size and nothing else. The four micro steps below `xs` exist because dense designer / sidebar / badge UI needs them; they were named so call sites stop hand-rolling text-[0.625rem].",
+      "4xs":  { "$value": "0.5625rem", "$type": "dimension", "$extensions": { "vewport": { "var": "--font-size-4xs" } } },
+      "3xs":  { "$value": "0.625rem",  "$type": "dimension", "$extensions": { "vewport": { "var": "--font-size-3xs" } } },
+      "2xs":  { "$value": "0.6875rem", "$type": "dimension", "$extensions": { "vewport": { "var": "--font-size-2xs" } } },
+      "xs":   { "$value": "0.75rem",   "$type": "dimension", "$extensions": { "vewport": { "var": "--font-size-xs" } } },
+      "sm":   { "$value": "0.875rem",  "$type": "dimension", "$extensions": { "vewport": { "var": "--font-size-sm" } } },
+      "base": { "$value": "1rem",      "$type": "dimension", "$extensions": { "vewport": { "var": "--font-size-base" } } },
+      "lg":   { "$value": "1.125rem",  "$type": "dimension", "$extensions": { "vewport": { "var": "--font-size-lg" } } },
+      "xl":   { "$value": "1.25rem",   "$type": "dimension", "$extensions": { "vewport": { "var": "--font-size-xl" } } },
+      "2xl":  { "$value": "1.5rem",    "$type": "dimension", "$extensions": { "vewport": { "var": "--font-size-2xl" } } },
+      "3xl":  { "$value": "1.875rem",  "$type": "dimension", "$extensions": { "vewport": { "var": "--font-size-3xl" } } },
+      "4xl":  { "$value": "2.25rem",   "$type": "dimension", "$extensions": { "vewport": { "var": "--font-size-4xl" } } }
+    },
+    "font-weight": {
+      "$description": "Weights — the four the app actually renders (font-normal 12 uses, font-medium 461, font-semibold 135, font-bold 28), at Tailwind 3.4.19's exact default values so nothing shifts. The five unused steps (thin/extralight/light/extrabold/black) are intentionally absent: a token nobody renders is the debt this system is trying to stop accruing.",
+      "normal":   { "$value": "400", "$type": "fontWeight", "$extensions": { "vewport": { "var": "--font-weight-normal" } } },
+      "medium":   { "$value": "500", "$type": "fontWeight", "$extensions": { "vewport": { "var": "--font-weight-medium" } } },
+      "semibold": { "$value": "600", "$type": "fontWeight", "$extensions": { "vewport": { "var": "--font-weight-semibold" } } },
+      "bold":     { "$value": "700", "$type": "fontWeight", "$extensions": { "vewport": { "var": "--font-weight-bold" } } }
+    },
+    "line-height": {
+      "$description": "Unitless line-heights, at Tailwind 3.4.19's exact default values. Four are rendered today (leading-none 9, leading-tight 5, leading-snug 6, leading-relaxed 14); `normal` (1.5) is included because UI_DESIGN_SYSTEM.md §3.2 makes 1.5–1.6 the body rule and it is what body copy inherits, so the ladder would otherwise have a hole exactly where the default sits. Unitless on purpose — a ratio scales with whatever font-size it lands on.",
+      "none":    { "$value": "1",     "$type": "number", "$extensions": { "vewport": { "var": "--line-height-none" } } },
+      "tight":   { "$value": "1.25",  "$type": "number", "$extensions": { "vewport": { "var": "--line-height-tight" } } },
+      "snug":    { "$value": "1.375", "$type": "number", "$extensions": { "vewport": { "var": "--line-height-snug" } } },
+      "normal":  { "$value": "1.5",   "$type": "number", "$extensions": { "vewport": { "var": "--line-height-normal" } } },
+      "relaxed": { "$value": "1.625", "$type": "number", "$extensions": { "vewport": { "var": "--line-height-relaxed" } } }
+    },
+    "letter-spacing": {
+      "$description": "Tracking, at Tailwind 3.4.19's exact default values — the five in use (tracking-tight 3, tracking-normal 3, tracking-wide 110, tracking-wider 14, tracking-widest 2). `tighter` (-0.05em) has no call site and is omitted. In `em` so tracking stays proportional to the size it is applied at, which is why the uppercase eyebrow pattern (UI_DESIGN_SYSTEM.md §3) survives being re-used at two sizes.",
+      "tight":   { "$value": "-0.025em", "$type": "dimension", "$extensions": { "vewport": { "var": "--letter-spacing-tight" } } },
+      "normal":  { "$value": "0em",      "$type": "dimension", "$extensions": { "vewport": { "var": "--letter-spacing-normal" } } },
+      "wide":    { "$value": "0.025em",  "$type": "dimension", "$extensions": { "vewport": { "var": "--letter-spacing-wide" } } },
+      "wider":   { "$value": "0.05em",   "$type": "dimension", "$extensions": { "vewport": { "var": "--letter-spacing-wider" } } },
+      "widest":  { "$value": "0.1em",    "$type": "dimension", "$extensions": { "vewport": { "var": "--letter-spacing-widest" } } }
+    },
+    "opacity": {
+      "$description": "Opacity — SEMANTIC, not a numeric clone of Tailwind's 21-step ramp. 200+ opacity-* call sites spread over 12 different numbers with no shared meaning; these six name the six that carry the intent. hidden/full are the two ends of the reveal idiom (opacity-100 lg:opacity-0 lg:group-hover:opacity-100, 83 + 44 uses); disabled is the 0.5 on inert controls (37); muted the 0.6 de-emphasis (15); faint the 0.4 placeholder tier (8); strong the 0.8 hover-dim (5). Stragglers (0.3/0.55/0.7/0.75/0.9) round to the nearest step. Theme-invariant: opacity is geometry, not ink — a light override would silently change every reveal animation.",
+      "hidden":   { "$value": "0",   "$type": "number", "$extensions": { "vewport": { "var": "--opacity-hidden" } } },
+      "faint":    { "$value": "0.4", "$type": "number", "$extensions": { "vewport": { "var": "--opacity-faint" } } },
+      "disabled": { "$value": "0.5", "$type": "number", "$extensions": { "vewport": { "var": "--opacity-disabled" } } },
+      "muted":    { "$value": "0.6", "$type": "number", "$extensions": { "vewport": { "var": "--opacity-muted" } } },
+      "strong":   { "$value": "0.8", "$type": "number", "$extensions": { "vewport": { "var": "--opacity-strong" } } },
+      "full":     { "$value": "1",   "$type": "number", "$extensions": { "vewport": { "var": "--opacity-full" } } }
+    },
+    "blur": {
+      "$description": "Blur radii for filter/backdrop-filter, at Tailwind 3.4.19's exact default values so wiring changes nothing that renders today (`backdrop-blur` bare = base/8px, 19 uses; `backdrop-blur-sm` = 4px, 5 uses). Kept in px, NOT rem: a blur radius is an optical effect on the composited raster, and letting it scale with the root font-size makes glass chrome go soupy at 125% text zoom while the geometry underneath stays put.",
+      "sm":   { "$value": "4px",  "$type": "dimension", "$extensions": { "vewport": { "var": "--blur-sm" } } },
+      "base": { "$value": "8px",  "$type": "dimension", "$extensions": { "vewport": { "var": "--blur-base" } } },
+      "md":   { "$value": "12px", "$type": "dimension", "$extensions": { "vewport": { "var": "--blur-md" } } },
+      "lg":   { "$value": "16px", "$type": "dimension", "$extensions": { "vewport": { "var": "--blur-lg" } } },
+      "xl":   { "$value": "24px", "$type": "dimension", "$extensions": { "vewport": { "var": "--blur-xl" } } }
+    },
+    "border-width": {
+      "$description": "Stroke widths, at Tailwind 3.4.19's exact default values. Named `--border-width-*` and NOT `--border-*` on purpose: --border-1/2/3 are already the border COLOUR tokens, and a width called --border-1 would be the single most confusable name in the system. In px, not rem — the standing rem rule exempts hairlines, because a border that lands on a fractional device pixel renders as a grey smear instead of a line.",
+      "0": { "$value": "0px", "$type": "dimension", "$extensions": { "vewport": { "var": "--border-width-0" } } },
+      "1": { "$value": "1px", "$type": "dimension", "$extensions": { "vewport": { "var": "--border-width-1" } } },
+      "2": { "$value": "2px", "$type": "dimension", "$extensions": { "vewport": { "var": "--border-width-2" } } },
+      "4": { "$value": "4px", "$type": "dimension", "$extensions": { "vewport": { "var": "--border-width-4" } } }
+    },
+    "icon": {
+      "$description": "Icon box sizes — the sizes already in the wild, named. md (1rem/16px) is the default at ~417 call sites, sm (0.875rem/14px) the dense-UI size at ~216, lg (1.25rem/20px) and xl (1.5rem/24px) the emphatic ones, xs (0.75rem/12px) the inline-with-caption size at ~63. In rem so glyph size tracks text size (an icon beside 14px text must grow with it at 200% zoom); the 44px touch floor is a separate axis — see --touch-target-min, which the icon's PADDING satisfies, never its glyph.",
+      "xs": { "$value": "0.75rem",  "$type": "dimension", "$extensions": { "vewport": { "var": "--icon-xs" } } },
+      "sm": { "$value": "0.875rem", "$type": "dimension", "$extensions": { "vewport": { "var": "--icon-sm" } } },
+      "md": { "$value": "1rem",     "$type": "dimension", "$extensions": { "vewport": { "var": "--icon-md" } } },
+      "lg": { "$value": "1.25rem",  "$type": "dimension", "$extensions": { "vewport": { "var": "--icon-lg" } } },
+      "xl": { "$value": "1.5rem",   "$type": "dimension", "$extensions": { "vewport": { "var": "--icon-xl" } } }
+    },
+    "focus": {
+      "$description": "Focus-ring GEOMETRY only — the colour is --accent-ring, which already exists and is adopted at 61 sites. These two mirror the literals hardcoded in the *:focus-visible rule of globals.css (2px outline, 2px offset), which sits OUTSIDE the generated region and is the reason the values were previously unreachable from the token layer. In px: an outline is a device-pixel artefact and 2px is the width WCAG 2.2 SC 2.4.13 reasoning is built around; a rem offset would also drift the ring off small controls at large text sizes.",
+      "ring-width":  { "$value": "2px", "$type": "dimension", "$extensions": { "vewport": { "var": "--focus-ring-width" } } },
+      "ring-offset": { "$value": "2px", "$type": "dimension", "$extensions": { "vewport": { "var": "--focus-ring-offset" } } }
+    }
+  },
+
+  "semanticLight": {
+    "$description": "LIGHT theme — opt-in via [data-theme=\"light\"] or .light. Only the semantic layer is re-mapped; primitives and aliases cascade. Pairings tuned for WCAG 2 AA on light surfaces.",
+    "$extensions": { "vewport": { "selector": "light" } },
+    "surface": {
+      "$description": "Surfaces (light).",
+      "base": { "$value": "oklch(99% 0.003 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--surface-base" } } },
+      "1":    { "$value": "oklch(97% 0.004 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--surface-1" } } },
+      "2":    { "$value": "oklch(94% 0.006 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--surface-2" } } },
+      "3":    { "$value": "oklch(90% 0.008 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--surface-3" } } }
+    },
+    "text": {
+      "$description": "Text (light) — tuned for AA on surface-base..surface-3.",
+      "1":        { "$value": "oklch(24% 0.012 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--text-1" } } },
+      "2":        { "$value": "oklch(42% 0.014 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--text-2" } } },
+      "3":        { "$value": "oklch(48% 0.014 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--text-3" } } },
+      "on-brand": { "$value": "oklch(99% 0.004 var(--hue-brand))",   "$type": "color", "$extensions": { "vewport": { "var": "--text-on-brand" } } }
+    },
+    "border": {
+      "$description": "Borders (light).",
+      "1": { "$value": "oklch(91% 0.006 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--border-1" } } },
+      "2": { "$value": "oklch(84% 0.008 var(--hue-neutral))", "$type": "color", "$extensions": { "vewport": { "var": "--border-2" } } },
+      "3": { "$value": "var(--brand-500)",                    "$type": "color", "$extensions": { "vewport": { "var": "--border-3" } } }
+    },
+    "accent": {
+      "$description": "Brand (light) — accent links sit on light surfaces, so a darker stop gives AA.",
+      "accent":        { "$value": "var(--brand-600)",                                       "$type": "color", "$extensions": { "vewport": { "var": "--accent" } } },
+      "accent-strong": { "$value": "var(--brand-700)",                                       "$type": "color", "$extensions": { "vewport": { "var": "--accent-strong" } } },
+      "accent-text":   { "$value": "var(--brand-700)",                                       "$type": "color", "$extensions": { "vewport": { "var": "--accent-text" } } },
+      "accent-soft":   { "$value": "color-mix(in oklch, var(--brand-500) 12%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--accent-soft" } } },
+      "accent-on":     { "$value": "var(--text-on-brand)",                                   "$type": "color", "$extensions": { "vewport": { "var": "--accent-on" } } },
+      "accent-ring":   { "$value": "color-mix(in oklch, var(--brand-500) 55%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--accent-ring" } } },
+      "accent-hover":  { "$value": "var(--accent-strong)",                                   "$type": "color", "$extensions": { "vewport": { "var": "--accent-hover" } } }
+    },
+    "danger": {
+      "$description": "Destructive (light).",
+      "danger":    { "$value": "oklch(50% 0.18 var(--hue-error))",  "$type": "color", "$extensions": { "vewport": { "var": "--danger" } } },
+      "danger-on": { "$value": "oklch(99% 0.004 var(--hue-error))", "$type": "color", "$extensions": { "vewport": { "var": "--danger-on" } } }
+    },
+    "tone": {
+      "$description": "Tone pairs (light) — denser tint over white + DARK text so pill text clears AA on a near-white surface.",
+      "neutral-bg": { "$value": "color-mix(in oklch, var(--neutral-500) 15%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--tone-neutral-bg" } } },
+      "neutral-fg": { "$value": "var(--text-2)",                                            "$type": "color", "$extensions": { "vewport": { "var": "--tone-neutral-fg" } } },
+      "brand-bg":   { "$value": "color-mix(in oklch, var(--brand-500) 13%, transparent)",   "$type": "color", "$extensions": { "vewport": { "var": "--tone-brand-bg" } } },
+      "brand-fg":   { "$value": "oklch(40% 0.165 var(--hue-brand))",                        "$type": "color", "$extensions": { "vewport": { "var": "--tone-brand-fg" } } },
+      "success-bg": { "$value": "color-mix(in oklch, var(--success-500) 14%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--tone-success-bg" } } },
+      "success-fg": { "$value": "oklch(40% 0.130 var(--hue-success))",                      "$type": "color", "$extensions": { "vewport": { "var": "--tone-success-fg" } } },
+      "warning-bg": { "$value": "color-mix(in oklch, var(--warning-500) 20%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--tone-warning-bg" } } },
+      "warning-fg": { "$value": "oklch(42% 0.110 var(--hue-warning))",                      "$type": "color", "$extensions": { "vewport": { "var": "--tone-warning-fg" } } },
+      "error-bg":   { "$value": "color-mix(in oklch, var(--error-500) 13%, transparent)",   "$type": "color", "$extensions": { "vewport": { "var": "--tone-error-bg" } } },
+      "error-fg":   { "$value": "oklch(45% 0.180 var(--hue-error))",                        "$type": "color", "$extensions": { "vewport": { "var": "--tone-error-fg" } } },
+      "info-bg":    { "$value": "color-mix(in oklch, var(--info-500) 13%, transparent)",    "$type": "color", "$extensions": { "vewport": { "var": "--tone-info-bg" } } },
+      "info-fg":    { "$value": "oklch(42% 0.150 var(--hue-info))",                         "$type": "color", "$extensions": { "vewport": { "var": "--tone-info-fg" } } }
+    },
+    "sidebar": {
+      "$description": "Sidebar (light).",
+      "bg":               { "$value": "var(--surface-1)",                                        "$type": "color", "$extensions": { "vewport": { "var": "--sidebar-bg" } } },
+      "divider":          { "$value": "color-mix(in oklch, var(--neutral-400) 45%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--sidebar-divider" } } },
+      "section-label":    { "$value": "var(--text-3)",                                           "$type": "color", "$extensions": { "vewport": { "var": "--sidebar-section-label" } } },
+      "item":             { "$value": "var(--text-2)",                                           "$type": "color", "$extensions": { "vewport": { "var": "--sidebar-item" } } },
+      "item-hover-bg":    { "$value": "color-mix(in oklch, var(--neutral-950) 5%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--sidebar-item-hover-bg" } } },
+      "item-active-bg":   { "$value": "var(--accent-soft)",                                      "$type": "color", "$extensions": { "vewport": { "var": "--sidebar-item-active-bg" } } },
+      "item-active-fg":   { "$value": "var(--brand-700)",                                        "$type": "color", "$extensions": { "vewport": { "var": "--sidebar-item-active-fg" } } },
+      "item-active-rail": { "$value": "var(--accent)",                                           "$type": "color", "$extensions": { "vewport": { "var": "--sidebar-item-active-rail" } } }
+    },
+    "elevation": {
+      "$description": "Elevation ladder (LIGHT) — same geometry as dark (light from above, ambient + key), genuinely different ink. Two deliberate differences: (a) the tint is --neutral-950, the blue-grey the surfaces are already mixed from, not pure black — a chromatic-matched shadow reads as shade rather than as soot on white; (b) the alphas are 7–16%, a QUARTER of dark's, because over a 99%-L surface even 7% already measures 1.163:1 and 16% measures 1.433:1. Blur radii are tighter than dark for the same reason: on white a crisp shadow reads, so it does not need to be spread to be seen.",
+      "1": { "$value": "0 1px 3px 0 color-mix(in oklch, var(--neutral-950) 7%, transparent), 0 1px 2px -1px color-mix(in oklch, var(--neutral-950) 10%, transparent)",     "$type": "shadow", "$extensions": { "vewport": { "var": "--elev-1" } } },
+      "2": { "$value": "0 4px 8px -2px color-mix(in oklch, var(--neutral-950) 8%, transparent), 0 2px 4px -2px color-mix(in oklch, var(--neutral-950) 10%, transparent)",  "$type": "shadow", "$extensions": { "vewport": { "var": "--elev-2" } } },
+      "3": { "$value": "0 8px 16px -4px color-mix(in oklch, var(--neutral-950) 10%, transparent), 0 3px 6px -3px color-mix(in oklch, var(--neutral-950) 10%, transparent)", "$type": "shadow", "$extensions": { "vewport": { "var": "--elev-3" } } },
+      "4": { "$value": "0 16px 32px -8px color-mix(in oklch, var(--neutral-950) 12%, transparent), 0 6px 12px -6px color-mix(in oklch, var(--neutral-950) 10%, transparent)", "$type": "shadow", "$extensions": { "vewport": { "var": "--elev-4" } } },
+      "5": { "$value": "0 28px 56px -12px color-mix(in oklch, var(--neutral-950) 16%, transparent), 0 10px 20px -10px color-mix(in oklch, var(--neutral-950) 12%, transparent)", "$type": "shadow", "$extensions": { "vewport": { "var": "--elev-5" } } }
+    },
+    "scrim": {
+      "$description": "Scrims / overlay veils (LIGHT) — roughly two thirds of the dark alphas. Measured against --surface-base: 30% dims the page 2.10:1, 45% dims it 3.34:1, 65% dims it 6.91:1, so the standard modal veil is already unmistakable at 45% and anything heavier reads as a blackout rather than a backdrop.",
+      "subtle": { "$value": "color-mix(in oklch, black 30%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--scrim-subtle" } } },
+      "scrim":  { "$value": "color-mix(in oklch, black 45%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--scrim" } } },
+      "strong": { "$value": "color-mix(in oklch, black 65%, transparent)", "$type": "color", "$extensions": { "vewport": { "var": "--scrim-strong" } } }
+    },
+    "gradient": {
+      "$description": "Gradients (LIGHT) — the solid `accent` sweep is theme-invariant (its stops are the same brand fills that --accent already uses in both themes); only the TRANSLUCENT washes are re-tuned, because the same alpha that reads as a whisper over a 13%-L surface reads as a stain over a 99%-L one.",
+      "accent":      { "$value": "linear-gradient(135deg, var(--brand-500) 0%, var(--brand-700) 100%)",                                                                                                                                                    "$type": "gradient", "$extensions": { "vewport": { "var": "--gradient-accent" } } },
+      "accent-soft": { "$value": "linear-gradient(135deg, color-mix(in oklch, var(--brand-500) 12%, transparent) 0%, transparent 100%)",                                                                                                                   "$type": "gradient", "$extensions": { "vewport": { "var": "--gradient-accent-soft" } } },
+      "hero":        { "$value": "radial-gradient(ellipse 60% 60% at 50% 0%, color-mix(in oklch, var(--brand-600) 13%, transparent), transparent 70%), radial-gradient(ellipse 50% 40% at 50% 100%, color-mix(in oklch, var(--info-500) 8%, transparent), transparent 70%)", "$type": "gradient", "$extensions": { "vewport": { "var": "--gradient-hero" } } }
+    },
+    "colorScheme": {
+      "$description": "Native form/scrollbar color scheme for the light theme.",
+      "color-scheme": { "$value": "light", "$extensions": { "vewport": { "var": "color-scheme", "plain": true } } }
+    }
+  }
+}

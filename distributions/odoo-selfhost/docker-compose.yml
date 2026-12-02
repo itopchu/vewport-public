@@ -1,0 +1,114 @@
+# ============================================================
+# Vewport + Odoo — SELF-HOST overlay
+#
+# Brings up the full Vewport stack PLUS an Odoo 19 CE instance with
+# the `vewport_digital_signage` addon pre-installed. Ops teams that
+# already live in Odoo manage signage from inside the Odoo backend.
+#
+# Run with:
+#   docker compose \
+#     -f docker-compose.prod.yml \
+#     -f distributions/odoo-selfhost/docker-compose.yml \
+#     up -d
+#
+# Or use the bundled helper:
+#   ./distributions/odoo-selfhost/scripts/up.sh
+#
+# Odoo gets its own postgres instance (`odoo_postgres`) — keeping it
+# separate from the Vewport application database simplifies
+# backups, restores, and version upgrades on either side.
+# ============================================================
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  # ------------------------------------------------------------
+  # Dedicated postgres for Odoo. Odoo manages its own schema +
+  # roles; we don't share the main `postgres` instance to avoid
+  # version-skew headaches when Odoo upgrades require a different
+  # postgres version than the Vewport API expects.
+  # ------------------------------------------------------------
+  odoo_postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      POSTGRES_DB: ${ODOO_DB_NAME:-odoo}
+      POSTGRES_USER: ${ODOO_DB_USER:-odoo}
+      POSTGRES_PASSWORD: ${ODOO_DB_PASSWORD:?ODOO_DB_PASSWORD is required}
+    volumes:
+      - odoo_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ODOO_DB_USER:-odoo}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ------------------------------------------------------------
+  # Odoo 19 CE with the Vewport addon pre-baked into the image.
+  #
+  # The custom Dockerfile extends `odoo:19` by COPYing
+  # apps/odoo/vewport_digital_signage/ into /mnt/extra-addons/,
+  # which Odoo auto-discovers via the addons_path config below.
+  #
+  # On first boot (cold odoo_postgres volume), Odoo initializes the
+  # database and installs the `base`, `web`, `mail`, and
+  # `vewport_digital_signage` modules. Subsequent boots skip
+  # init and start the existing instance.
+  # ------------------------------------------------------------
+  odoo:
+    image: vewport/odoo:${IMAGE_TAG:-latest}
+    build:
+      context: ../../
+      dockerfile: distributions/odoo-selfhost/Dockerfile.odoo
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      # Odoo uses HOST/USER/PASSWORD env vars natively (these override
+      # the values in /etc/odoo/odoo.conf for the postgres connection).
+      HOST: odoo_postgres
+      USER: ${ODOO_DB_USER:-odoo}
+      PASSWORD: ${ODOO_DB_PASSWORD}
+      # Database name to initialize on first boot. The DB_FILTER below
+      # locks Odoo to this single DB so the visible db-list dropdown
+      # disappears on the login screen.
+      DB_NAME: ${ODOO_DB_NAME:-odoo}
+      DB_FILTER: ${ODOO_DB_NAME:-odoo}
+      # Hand the Vewport API base URL + a pre-issued API key to
+      # the addon so the operator does not need to copy/paste them via
+      # Settings → General Settings on first install. Optional — leave
+      # empty and configure in the Odoo UI instead.
+      VEWPORT_API_URL: ${VEWPORT_API_URL:-}
+      VEWPORT_API_KEY: ${VEWPORT_API_KEY:-}
+      VEWPORT_APP_URL: ${VEWPORT_APP_URL:-}
+    ports:
+      - "${ODOO_PORT:-8069}:8069"
+      # Long-polling — used by Odoo's chat / discussions modules. Not
+      # strictly needed for signage; expose anyway so future Odoo
+      # add-ons (e.g. Inbox notifications on screen offline) work.
+      - "${ODOO_GEVENT_PORT:-8072}:8072"
+    volumes:
+      - odoo_data:/var/lib/odoo
+      - odoo_config:/etc/odoo
+    depends_on:
+      odoo_postgres:
+        condition: service_healthy
+      # Soft dep on the api so Odoo boots after the api is reachable
+      # (the addon starts polling on first page load).
+      api:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8069/web/login || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+volumes:
+  odoo_postgres_data:
+  odoo_data:
+  odoo_config:

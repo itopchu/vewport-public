@@ -1,0 +1,493 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   GENERATIVE COLOR SYSTEM
+   ------------------------------------------------------------
+   Three layers:
+     1. Hue dials — one number per family. Rebrand by swapping
+        these; everything downstream re-derives.
+     2. Scale stops — 50→950 generated in OKLCH with a constant
+        lightness curve, so a brand-500 and a success-500 have
+        the same perceived weight on screen.
+     3. Semantic tokens — names like `--surface-1` or `--text-2`
+        that map UI roles to specific scale stops. Components
+        consume only these; the scale stays an implementation
+        detail.
+
+   State variants (hover, active, pressed) derive at runtime via
+   `color-mix()` from the base, so we never hand-pick a hover that
+   drifts off-system by a few percent.
+
+   Dark is the default theme (scoped to :root). A complete light
+   theme is provided under [data-theme="light"] / .light so a future
+   theme toggle only has to flip that attribute/class — components
+   consume semantic tokens only and never need to change. Primitive
+   scale stops are theme-invariant; only the semantic layer is
+   re-mapped per theme.
+
+   Contrast: the semantic text/fill pairings below are tuned to meet
+   WCAG 2 AA (≥4.5:1 normal text, ≥3:1 large/UI) on their intended
+   surfaces, translucent --tone-* badge pairs included. Verify any
+   change with `make design-check` (scripts/design/check-contrast.mjs
+   composites color-mix() fills statically) before shipping.
+   ============================================================ */
+
+/* >>> GENERATED design tokens — DO NOT EDIT BY HAND. Source: design/tokens/vewport.tokens.json — run `make tokens`. <<< */
+:root {
+  /* 1. Hue dials — one number per family. Rebrand by swapping these; everything downstream re-derives. */
+  --hue-brand: 263;
+  --hue-success: 152;
+  --hue-warning: 78;
+  --hue-error: 25;
+  --hue-info: 230;
+  --hue-neutral: 264;
+
+  /* 2. Scale stops (OKLCH, perceptual L curve). Theme-invariant — a -500 of any family carries the same visual weight; mid/dark brand stops seat white text at AA. */
+
+  /* Brand scale 50→950. */
+  --brand-50: oklch(97% 0.018 var(--hue-brand));
+  --brand-100: oklch(93% 0.038 var(--hue-brand));
+  --brand-200: oklch(87% 0.075 var(--hue-brand));
+  --brand-300: oklch(80% 0.120 var(--hue-brand));
+  --brand-400: oklch(70% 0.170 var(--hue-brand));
+  --brand-500: oklch(62% 0.205 var(--hue-brand));
+  --brand-600: oklch(53% 0.205 var(--hue-brand));
+  --brand-700: oklch(45% 0.175 var(--hue-brand));
+  --brand-800: oklch(38% 0.140 var(--hue-brand));
+  --brand-900: oklch(30% 0.105 var(--hue-brand));
+  --brand-950: oklch(22% 0.075 var(--hue-brand));
+
+  /* Neutral scale 50→950 — subtly tinted toward the neutral hue, never fully desaturated. */
+  --neutral-50: oklch(98% 0.004 var(--hue-neutral));
+  --neutral-100: oklch(95% 0.006 var(--hue-neutral));
+  --neutral-200: oklch(89% 0.009 var(--hue-neutral));
+  --neutral-300: oklch(82% 0.012 var(--hue-neutral));
+  --neutral-400: oklch(72% 0.015 var(--hue-neutral));
+  --neutral-500: oklch(62% 0.016 var(--hue-neutral));
+  --neutral-600: oklch(50% 0.016 var(--hue-neutral));
+  --neutral-700: oklch(38% 0.014 var(--hue-neutral));
+  --neutral-800: oklch(27% 0.012 var(--hue-neutral));
+  --neutral-900: oklch(19% 0.010 var(--hue-neutral));
+  --neutral-950: oklch(13% 0.008 var(--hue-neutral));
+
+  /* Status families — 300/500/700 stops for success, warning, error, info. */
+  --success-300: oklch(82% 0.135 var(--hue-success));
+  --success-500: oklch(64% 0.165 var(--hue-success));
+  --success-700: oklch(48% 0.140 var(--hue-success));
+  --warning-300: oklch(88% 0.130 var(--hue-warning));
+  --warning-500: oklch(78% 0.150 var(--hue-warning));
+  --warning-700: oklch(60% 0.130 var(--hue-warning));
+  --error-300: oklch(80% 0.140 var(--hue-error));
+  --error-500: oklch(64% 0.200 var(--hue-error));
+  --error-700: oklch(50% 0.175 var(--hue-error));
+  --info-300: oklch(82% 0.115 var(--hue-info));
+  --info-500: oklch(65% 0.165 var(--hue-info));
+  --info-700: oklch(48% 0.150 var(--hue-info));
+
+  /* 3. Semantic tokens — DARK theme (default). Components consume ONLY these; the scale stays an implementation detail. */
+
+  /* Surfaces — higher stop = lighter surface. */
+  --surface-1: var(--neutral-900);
+  --surface-2: var(--neutral-800);
+  --surface-3: var(--neutral-700);
+  --surface-base: var(--neutral-950);
+
+  /* Text — tuned for AA on surface-base..surface-3 (the full elevation ladder): text-1 ≈ 16:1, text-2 ≈ 8:1, text-3 ≥ 4.5:1. */
+  --text-1: var(--neutral-50);
+  --text-2: var(--neutral-300);
+  --text-3: oklch(76% 0.015 var(--hue-neutral));
+  --text-on-brand: oklch(99% 0.004 var(--hue-brand));
+
+  /* Borders. */
+  --border-1: var(--neutral-800);
+  --border-2: var(--neutral-700);
+  --border-3: var(--brand-400);
+
+  /* Brand — `--accent` seats white text (a darker brand stop, white-on-accent ≥ 4.5:1); `--accent-text` is the lighter link stop that meets AA as foreground. */
+  --accent: var(--brand-600);
+  --accent-strong: var(--brand-700);
+  --accent-text: var(--brand-400);
+  --accent-soft: color-mix(in oklch, var(--brand-500) 16%, transparent);
+  --accent-on: var(--text-on-brand);
+  --accent-ring: color-mix(in oklch, var(--brand-400) 55%, transparent);
+  --accent-hover: var(--accent-strong);
+
+  /* Destructive fill — a dark error stop tuned for white-on-danger ≥ 4.5:1. */
+  --danger: oklch(50% 0.18 var(--hue-error));
+  --danger-on: oklch(99% 0.004 var(--hue-error));
+
+  /* Tone pairs (Badge / status pills) — DARK: light text on a dark-ish tint. */
+  --tone-neutral-bg: color-mix(in oklch, var(--neutral-500) 14%, transparent);
+  --tone-neutral-fg: var(--text-2);
+  --tone-brand-bg: var(--accent-soft);
+  --tone-brand-fg: var(--brand-300);
+  --tone-success-bg: color-mix(in oklch, var(--success-500) 14%, transparent);
+  --tone-success-fg: var(--success-300);
+  --tone-warning-bg: color-mix(in oklch, var(--warning-500) 14%, transparent);
+  --tone-warning-fg: var(--warning-300);
+  --tone-error-bg: color-mix(in oklch, var(--error-500) 14%, transparent);
+  --tone-error-fg: var(--error-300);
+  --tone-info-bg: color-mix(in oklch, var(--info-500) 14%, transparent);
+  --tone-info-fg: var(--info-300);
+
+  /* State tints — mixed from currentColor so any element derives its own hover/pressed. */
+  --hover-tint: color-mix(in oklch, currentColor 8%, transparent);
+  --pressed-tint: color-mix(in oklch, currentColor 14%, transparent);
+
+  /* Sidebar specifics. */
+  --sidebar-bg: var(--surface-1);
+  --sidebar-divider: color-mix(in oklch, var(--neutral-700) 60%, transparent);
+  --sidebar-section-label: var(--text-3);
+  --sidebar-item: var(--text-2);
+  --sidebar-item-hover-bg: color-mix(in oklch, var(--neutral-100) 6%, transparent);
+  --sidebar-item-active-bg: var(--accent-soft);
+  --sidebar-item-active-fg: var(--brand-300);
+  --sidebar-item-active-rail: var(--accent);
+
+  /* Elevation ladder (DARK) — 1 resting card · 2 dropdown/hover lift · 3 popover/sticky · 4 drawer/sheet · 5 modal. Each step is an AMBIENT layer (wide, soft, further down) plus a tighter KEY layer (the contact shadow); light comes from above, so every offset is +Y and the spread goes negative as the blur grows. DARK USES PURE BLACK AT 4–6x THE LIGHT ALPHA: a 10%-black shadow over --surface-base (13% L) measures 1.004:1 — invisible — while the same 10% over white measures 1.245:1. These alphas make the shadow read where a dark theme can actually show it (over --surface-2/--surface-3 content, 1.19:1 → 1.80:1); a card resting straight on --surface-base is still separated by surface lightness + --border-1, which is the correct dark-theme idiom. Blur radii also run wider than light: a broad gradient of slightly-darker reads as depth where a hard edge just merges. */
+  --elev-1: 0 1px 3px 0 color-mix(in oklch, black 40%, transparent), 0 1px 2px -1px color-mix(in oklch, black 48%, transparent);
+  --elev-2: 0 4px 10px -2px color-mix(in oklch, black 46%, transparent), 0 2px 4px -2px color-mix(in oklch, black 52%, transparent);
+  --elev-3: 0 8px 20px -4px color-mix(in oklch, black 52%, transparent), 0 3px 6px -3px color-mix(in oklch, black 56%, transparent);
+  --elev-4: 0 16px 40px -8px color-mix(in oklch, black 58%, transparent), 0 6px 12px -6px color-mix(in oklch, black 60%, transparent);
+  --elev-5: 0 28px 64px -12px color-mix(in oklch, black 66%, transparent), 0 10px 20px -10px color-mix(in oklch, black 64%, transparent);
+
+  /* Scrims / overlay veils (DARK) — replaces the ad-hoc bg-black/40..70 literals. `subtle` = dismissible peek layers (media hover, disabled canvas), the bare token = the standard modal/drawer backdrop, `strong` = fullscreen lightbox / immersive preview. DARK RUNS HEAVIER THAN LIGHT ON PURPOSE: black over a 13%-L page dims it by only 1.02:1, so in dark a scrim's whole job is muting mid-tone CONTENT (cards and media at --surface-2/3), which needs the extra alpha; in light the same veil at half the alpha already dims the page 2.1:1–3.3:1 and going further just deadens it. */
+  --scrim-subtle: color-mix(in oklch, black 45%, transparent);
+  --scrim: color-mix(in oklch, black 65%, transparent);
+  --scrim-strong: color-mix(in oklch, black 82%, transparent);
+
+  /* Gradients (DARK) — derived from the brand scale so they cannot drift off-hue (every stop resolves through --hue-brand = 263). `accent` is the filled CTA/header sweep, `accent-soft` the translucent card wash, `hero` the auth/marquee aurora that currently ships as hand-authored rgba(). */
+  --gradient-accent: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-700) 100%);
+  --gradient-accent-soft: linear-gradient(135deg, color-mix(in oklch, var(--brand-500) 18%, transparent) 0%, transparent 100%);
+  --gradient-hero: radial-gradient(ellipse 60% 60% at 50% 0%, color-mix(in oklch, var(--brand-600) 20%, transparent), transparent 70%), radial-gradient(ellipse 50% 40% at 50% 100%, color-mix(in oklch, var(--info-500) 12%, transparent), transparent 70%);
+
+  /* Backwards-compat aliases. Existing components reference these names; aliases route them through the new system. UX program Phase 8 (ADR 195) retired 4 of the original 19 (accent-secondary, color-info, text-inverse, border-hover) after confirming zero/small, safely-migratable consumer counts; the remaining 15 are each hundreds of call sites deep across apps/web + packages with no canonical Tailwind utility surface to migrate onto yet — see UI_DESIGN_SYSTEM.md §9 for the remainder and the follow-up this needs. */
+  --bg-primary: var(--surface-base);
+  --bg-secondary: var(--surface-1);
+  --bg-tertiary: var(--surface-2);
+  --bg-elevated: var(--surface-3);
+  --accent-primary: var(--accent);
+  --accent-primary-hover: color-mix(in oklch, var(--accent) 88%, white);
+  --accent-primary-muted: var(--accent-soft);
+  --color-success: var(--success-500);
+  --color-warning: var(--warning-500);
+  --color-error: var(--error-500);
+  --text-primary: var(--text-1);
+  --text-secondary: var(--text-2);
+  --text-tertiary: var(--text-3);
+  --border-default: var(--border-1);
+  --border-focus: var(--border-3);
+
+  /* Pasteboard + glows. The pasteboard is a deliberately theme-INDEPENDENT, fully-opaque neutral grey behind every editor canvas (it also guards against a flash during wheel-zoom), so it is the one allowed raw hex. */
+  --bg-canvas-pasteboard: #52525b;
+  --glow-primary: 0 0 20px color-mix(in oklch, var(--accent) 30%, transparent);
+  --glow-secondary: 0 0 20px color-mix(in oklch, var(--info-500) 30%, transparent);
+  --glow-success: 0 0 20px color-mix(in oklch, var(--success-500) 30%, transparent);
+
+  /* Foundation primitives — theme-INVARIANT geometry (anything whose value is the same in dark and light belongs here; anything that must change ink per theme belongs in semantic/semanticLight instead). Spacing (8pt grid + 4px half-step), touch targets, safe-area insets, breakpoints (informational; @media can't read vars, so MOBILE.md maps these to Tailwind sm/md/lg), z-index layering, radii, motion, the type ladder (font-size / font-weight / line-height / letter-spacing), opacity, blur, border widths, icon sizes, and focus-ring geometry. rem-based so browser zoom + a11y scaling work — except the four cases where a device pixel is the point (border widths, focus-ring width/offset, blur radii, breakpoints), each justified at its own group. See docs/MOBILE.md and docs/UI_DESIGN_SYSTEM.md. */
+
+  /* Spacing scale — 8pt grid (0.5rem) with a 4px (0.25rem) half-step for icons / fine alignment. */
+  --space-2xs: 0.25rem;
+  --space-xs: 0.5rem;
+  --space-sm: 0.75rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 3rem;
+  --space-3xl: 4rem;
+
+  /* Touch targets — min is 2.75rem (44px, Apple/AAA) which exceeds the WCAG 2.2 AA 24px floor; comfortable is 3rem (48px, Material); min spacing 0.5rem (8px). Padding counts toward the hit area. */
+  --touch-target-min: 2.75rem;
+  --touch-target-comfortable: 3rem;
+  --touch-spacing-min: 0.5rem;
+
+  /* Safe-area insets — for sticky headers / bottom nav / FAB / bottom-sheets on notched devices. Apply with `viewport-fit=cover` set in the viewport meta. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
+  /* Breakpoints (informational — exposed for JS/getComputedStyle; CSS @media cannot read custom properties). Compact 0–599, Medium 600–839, Expanded 840–1199, Large 1200+. MOBILE.md maps these onto Tailwind's existing sm(640)/md(768)/lg(1024) so the migration does not reflow current sm:/md: usage. */
+  --bp-medium: 600px;
+  --bp-expanded: 840px;
+  --bp-large: 1200px;
+
+  /* Z-index layering scale — use these named layers for the mobile drawer, bottom-sheet, sticky bars, and overlays instead of ad-hoc z values. */
+  --z-dropdown: 1000;
+  --z-sticky: 1100;
+  --z-drawer: 1200;
+  --z-modal: 1300;
+  --z-popover: 1400;
+  --z-toast: 1500;
+  --z-tooltip: 1600;
+
+  /* Corner radii — mirrors the literals in apps/web/tailwind.config.ts (follow-up: wire Tailwind to consume these). */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+
+  /* Motion — durations + easings. Entrances ease-out (matches the Tailwind keyframe easing cubic-bezier(0,0,0.2,1)), exits ease-in. Respect prefers-reduced-motion (handled globally in globals.css). */
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-slow: 300ms;
+  --dur-slower: 450ms;
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Type ladder — MIRRORS apps/web/tailwind.config.ts theme.extend.fontSize EXACTLY, value for value, so wiring Tailwind to these tokens is a pure single-sourcing move with zero visual change. Note what is deliberately NOT here: the config overrides fontSize with BARE strings, which drops Tailwind's paired default line-heights, so `text-xs` in this app sets font-size only. Reproducing that faithfully means these tokens carry a size and nothing else. The four micro steps below `xs` exist because dense designer / sidebar / badge UI needs them; they were named so call sites stop hand-rolling text-[0.625rem]. */
+  --font-size-4xs: 0.5625rem;
+  --font-size-3xs: 0.625rem;
+  --font-size-2xs: 0.6875rem;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.25rem;
+  --font-size-2xl: 1.5rem;
+  --font-size-3xl: 1.875rem;
+  --font-size-4xl: 2.25rem;
+
+  /* Weights — the four the app actually renders (font-normal 12 uses, font-medium 461, font-semibold 135, font-bold 28), at Tailwind 3.4.19's exact default values so nothing shifts. The five unused steps (thin/extralight/light/extrabold/black) are intentionally absent: a token nobody renders is the debt this system is trying to stop accruing. */
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* Unitless line-heights, at Tailwind 3.4.19's exact default values. Four are rendered today (leading-none 9, leading-tight 5, leading-snug 6, leading-relaxed 14); `normal` (1.5) is included because UI_DESIGN_SYSTEM.md §3.2 makes 1.5–1.6 the body rule and it is what body copy inherits, so the ladder would otherwise have a hole exactly where the default sits. Unitless on purpose — a ratio scales with whatever font-size it lands on. */
+  --line-height-none: 1;
+  --line-height-tight: 1.25;
+  --line-height-snug: 1.375;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.625;
+
+  /* Tracking, at Tailwind 3.4.19's exact default values — the five in use (tracking-tight 3, tracking-normal 3, tracking-wide 110, tracking-wider 14, tracking-widest 2). `tighter` (-0.05em) has no call site and is omitted. In `em` so tracking stays proportional to the size it is applied at, which is why the uppercase eyebrow pattern (UI_DESIGN_SYSTEM.md §3) survives being re-used at two sizes. */
+  --letter-spacing-tight: -0.025em;
+  --letter-spacing-normal: 0em;
+  --letter-spacing-wide: 0.025em;
+  --letter-spacing-wider: 0.05em;
+  --letter-spacing-widest: 0.1em;
+
+  /* Opacity — SEMANTIC, not a numeric clone of Tailwind's 21-step ramp. 200+ opacity-* call sites spread over 12 different numbers with no shared meaning; these six name the six that carry the intent. hidden/full are the two ends of the reveal idiom (opacity-100 lg:opacity-0 lg:group-hover:opacity-100, 83 + 44 uses); disabled is the 0.5 on inert controls (37); muted the 0.6 de-emphasis (15); faint the 0.4 placeholder tier (8); strong the 0.8 hover-dim (5). Stragglers (0.3/0.55/0.7/0.75/0.9) round to the nearest step. Theme-invariant: opacity is geometry, not ink — a light override would silently change every reveal animation. */
+  --opacity-hidden: 0;
+  --opacity-faint: 0.4;
+  --opacity-disabled: 0.5;
+  --opacity-muted: 0.6;
+  --opacity-strong: 0.8;
+  --opacity-full: 1;
+
+  /* Blur radii for filter/backdrop-filter, at Tailwind 3.4.19's exact default values so wiring changes nothing that renders today (`backdrop-blur` bare = base/8px, 19 uses; `backdrop-blur-sm` = 4px, 5 uses). Kept in px, NOT rem: a blur radius is an optical effect on the composited raster, and letting it scale with the root font-size makes glass chrome go soupy at 125% text zoom while the geometry underneath stays put. */
+  --blur-sm: 4px;
+  --blur-base: 8px;
+  --blur-md: 12px;
+  --blur-lg: 16px;
+  --blur-xl: 24px;
+
+  /* Stroke widths, at Tailwind 3.4.19's exact default values. Named `--border-width-*` and NOT `--border-*` on purpose: --border-1/2/3 are already the border COLOUR tokens, and a width called --border-1 would be the single most confusable name in the system. In px, not rem — the standing rem rule exempts hairlines, because a border that lands on a fractional device pixel renders as a grey smear instead of a line. */
+  --border-width-0: 0px;
+  --border-width-1: 1px;
+  --border-width-2: 2px;
+  --border-width-4: 4px;
+
+  /* Icon box sizes — the sizes already in the wild, named. md (1rem/16px) is the default at ~417 call sites, sm (0.875rem/14px) the dense-UI size at ~216, lg (1.25rem/20px) and xl (1.5rem/24px) the emphatic ones, xs (0.75rem/12px) the inline-with-caption size at ~63. In rem so glyph size tracks text size (an icon beside 14px text must grow with it at 200% zoom); the 44px touch floor is a separate axis — see --touch-target-min, which the icon's PADDING satisfies, never its glyph. */
+  --icon-xs: 0.75rem;
+  --icon-sm: 0.875rem;
+  --icon-md: 1rem;
+  --icon-lg: 1.25rem;
+  --icon-xl: 1.5rem;
+
+  /* Focus-ring GEOMETRY only — the colour is --accent-ring, which already exists and is adopted at 61 sites. These two mirror the literals hardcoded in the *:focus-visible rule of globals.css (2px outline, 2px offset), which sits OUTSIDE the generated region and is the reason the values were previously unreachable from the token layer. In px: an outline is a device-pixel artefact and 2px is the width WCAG 2.2 SC 2.4.13 reasoning is built around; a rem offset would also drift the ring off small controls at large text sizes. */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+}
+
+:root[data-theme='light'],
+[data-theme='light'],
+.light {
+  /* LIGHT theme — opt-in via [data-theme="light"] or .light. Only the semantic layer is re-mapped; primitives and aliases cascade. Pairings tuned for WCAG 2 AA on light surfaces. */
+
+  /* Surfaces (light). */
+  --surface-1: oklch(97% 0.004 var(--hue-neutral));
+  --surface-2: oklch(94% 0.006 var(--hue-neutral));
+  --surface-3: oklch(90% 0.008 var(--hue-neutral));
+  --surface-base: oklch(99% 0.003 var(--hue-neutral));
+
+  /* Text (light) — tuned for AA on surface-base..surface-3. */
+  --text-1: oklch(24% 0.012 var(--hue-neutral));
+  --text-2: oklch(42% 0.014 var(--hue-neutral));
+  --text-3: oklch(48% 0.014 var(--hue-neutral));
+  --text-on-brand: oklch(99% 0.004 var(--hue-brand));
+
+  /* Borders (light). */
+  --border-1: oklch(91% 0.006 var(--hue-neutral));
+  --border-2: oklch(84% 0.008 var(--hue-neutral));
+  --border-3: var(--brand-500);
+
+  /* Brand (light) — accent links sit on light surfaces, so a darker stop gives AA. */
+  --accent: var(--brand-600);
+  --accent-strong: var(--brand-700);
+  --accent-text: var(--brand-700);
+  --accent-soft: color-mix(in oklch, var(--brand-500) 12%, transparent);
+  --accent-on: var(--text-on-brand);
+  --accent-ring: color-mix(in oklch, var(--brand-500) 55%, transparent);
+  --accent-hover: var(--accent-strong);
+
+  /* Destructive (light). */
+  --danger: oklch(50% 0.18 var(--hue-error));
+  --danger-on: oklch(99% 0.004 var(--hue-error));
+
+  /* Tone pairs (light) — denser tint over white + DARK text so pill text clears AA on a near-white surface. */
+  --tone-neutral-bg: color-mix(in oklch, var(--neutral-500) 15%, transparent);
+  --tone-neutral-fg: var(--text-2);
+  --tone-brand-bg: color-mix(in oklch, var(--brand-500) 13%, transparent);
+  --tone-brand-fg: oklch(40% 0.165 var(--hue-brand));
+  --tone-success-bg: color-mix(in oklch, var(--success-500) 14%, transparent);
+  --tone-success-fg: oklch(40% 0.130 var(--hue-success));
+  --tone-warning-bg: color-mix(in oklch, var(--warning-500) 20%, transparent);
+  --tone-warning-fg: oklch(42% 0.110 var(--hue-warning));
+  --tone-error-bg: color-mix(in oklch, var(--error-500) 13%, transparent);
+  --tone-error-fg: oklch(45% 0.180 var(--hue-error));
+  --tone-info-bg: color-mix(in oklch, var(--info-500) 13%, transparent);
+  --tone-info-fg: oklch(42% 0.150 var(--hue-info));
+
+  /* Sidebar (light). */
+  --sidebar-bg: var(--surface-1);
+  --sidebar-divider: color-mix(in oklch, var(--neutral-400) 45%, transparent);
+  --sidebar-section-label: var(--text-3);
+  --sidebar-item: var(--text-2);
+  --sidebar-item-hover-bg: color-mix(in oklch, var(--neutral-950) 5%, transparent);
+  --sidebar-item-active-bg: var(--accent-soft);
+  --sidebar-item-active-fg: var(--brand-700);
+  --sidebar-item-active-rail: var(--accent);
+
+  /* Elevation ladder (LIGHT) — same geometry as dark (light from above, ambient + key), genuinely different ink. Two deliberate differences: (a) the tint is --neutral-950, the blue-grey the surfaces are already mixed from, not pure black — a chromatic-matched shadow reads as shade rather than as soot on white; (b) the alphas are 7–16%, a QUARTER of dark's, because over a 99%-L surface even 7% already measures 1.163:1 and 16% measures 1.433:1. Blur radii are tighter than dark for the same reason: on white a crisp shadow reads, so it does not need to be spread to be seen. */
+  --elev-1: 0 1px 3px 0 color-mix(in oklch, var(--neutral-950) 7%, transparent), 0 1px 2px -1px color-mix(in oklch, var(--neutral-950) 10%, transparent);
+  --elev-2: 0 4px 8px -2px color-mix(in oklch, var(--neutral-950) 8%, transparent), 0 2px 4px -2px color-mix(in oklch, var(--neutral-950) 10%, transparent);
+  --elev-3: 0 8px 16px -4px color-mix(in oklch, var(--neutral-950) 10%, transparent), 0 3px 6px -3px color-mix(in oklch, var(--neutral-950) 10%, transparent);
+  --elev-4: 0 16px 32px -8px color-mix(in oklch, var(--neutral-950) 12%, transparent), 0 6px 12px -6px color-mix(in oklch, var(--neutral-950) 10%, transparent);
+  --elev-5: 0 28px 56px -12px color-mix(in oklch, var(--neutral-950) 16%, transparent), 0 10px 20px -10px color-mix(in oklch, var(--neutral-950) 12%, transparent);
+
+  /* Scrims / overlay veils (LIGHT) — roughly two thirds of the dark alphas. Measured against --surface-base: 30% dims the page 2.10:1, 45% dims it 3.34:1, 65% dims it 6.91:1, so the standard modal veil is already unmistakable at 45% and anything heavier reads as a blackout rather than a backdrop. */
+  --scrim-subtle: color-mix(in oklch, black 30%, transparent);
+  --scrim: color-mix(in oklch, black 45%, transparent);
+  --scrim-strong: color-mix(in oklch, black 65%, transparent);
+
+  /* Gradients (LIGHT) — the solid `accent` sweep is theme-invariant (its stops are the same brand fills that --accent already uses in both themes); only the TRANSLUCENT washes are re-tuned, because the same alpha that reads as a whisper over a 13%-L surface reads as a stain over a 99%-L one. */
+  --gradient-accent: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-700) 100%);
+  --gradient-accent-soft: linear-gradient(135deg, color-mix(in oklch, var(--brand-500) 12%, transparent) 0%, transparent 100%);
+  --gradient-hero: radial-gradient(ellipse 60% 60% at 50% 0%, color-mix(in oklch, var(--brand-600) 13%, transparent), transparent 70%), radial-gradient(ellipse 50% 40% at 50% 100%, color-mix(in oklch, var(--info-500) 8%, transparent), transparent 70%);
+
+  /* Native form/scrollbar color scheme for the light theme. */
+  color-scheme: light;
+}
+/* <<< END GENERATED design tokens >>> */
+
+* {
+  border-color: var(--border-default);
+}
+
+html,
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  min-height: 100vh;
+}
+
+html {
+  color-scheme: dark;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+::selection {
+  background-color: var(--accent-primary-muted);
+  color: var(--text-primary);
+}
+
+::-webkit-scrollbar {
+  width: 0.625rem;
+  height: 0.625rem;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-default);
+  border-radius: 0.3125rem;
+  border: 2px solid var(--bg-primary);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-2);
+}
+
+/*
+ * Fabric injects `.canvas-container > .upper-canvas` to paint selection
+ * handles and the group-select (rubber-band) rectangle. By default that
+ * layer sits BELOW the designer's transparent page-frame / grid /
+ * widget-label overlays (the widget labels at z-6), so the drag-select
+ * marquee washes out — or, with widgets present, is occluded entirely.
+ * `.canvas-container` is `position:relative` with no
+ * stacking-context-forming property, so lifting just the upper-canvas to
+ * z-7 hoists the selection layer above those overlays (all z ≤ 6) while
+ * staying BELOW the shape-draw marquee (z-20) and the empty-canvas hint
+ * (z-10). The lower-canvas keeps z-auto, so the grid still reads as a
+ * backdrop over the design content. Designer-only — no other surface
+ * mounts a Fabric `.canvas-container`.
+ */
+.canvas-container .upper-canvas {
+  z-index: 7;
+}
+
+/*
+ * Transparency-indicator utility — applies the classic checkerboard
+ * pattern behind images that may carry alpha (PNG, WebP, SVG, GIF),
+ * so users can see where the image is genuinely transparent rather
+ * than mistake the surrounding card colour for the image background.
+ *
+ * The pattern is theme-agnostic: dark squares + slightly lighter
+ * squares against either a dark or light backdrop. Sizes use rem
+ * so browser zoom preserves the checker proportions.
+ */
+.bg-checker {
+  background-color: #2a2a2a;
+  background-image:
+    linear-gradient(45deg, #404040 25%, transparent 25%),
+    linear-gradient(-45deg, #404040 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #404040 75%),
+    linear-gradient(-45deg, transparent 75%, #404040 75%);
+  background-size: 1rem 1rem;
+  background-position: 0 0, 0 0.5rem, 0.5rem -0.5rem, -0.5rem 0;
+}
+
+.light .bg-checker {
+  background-color: #e5e5e5;
+  background-image:
+    linear-gradient(45deg, #cccccc 25%, transparent 25%),
+    linear-gradient(-45deg, #cccccc 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #cccccc 75%),
+    linear-gradient(-45deg, transparent 75%, #cccccc 75%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

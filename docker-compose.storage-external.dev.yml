@@ -1,0 +1,16 @@
+# External private S3 for docker-compose.yml (+ optional quiet/test overlays).
+# Production has its own overlay including the gateway and backup consumer.
+services:
+  storage:
+    profiles: ["bundled-storage"]
+  api:
+    environment: &external-storage
+      STORAGE_DRIVER: s3
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-}
+      STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_ENDPOINT:-}
+      STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:-false}
+      STORAGE_AUTO_CREATE_BUCKET: "false"
+  recorder:
+    environment: *external-storage
+  office-convert:
+    environment: *external-storage

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Vewport — logo, applied</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root{--bg:#06070a;--surface:#111418;--line:#23272f;--ink1:#f7f8fb;--ink2:#aab2c0;--ink3:#6b7280;--accent:#265fe0;}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink1);font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:44px 40px 72px}
+  .wrap{max-width:1180px;margin:0 auto}
+  h1{font-family:'Space Grotesk';font-weight:700;font-size:28px;letter-spacing:-.02em;margin:0 0 4px}
+  .sub{color:var(--ink2);font-size:13px;margin:0 0 30px}
+  h2{font-family:'Space Grotesk';font-weight:600;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin:34px 0 12px}
+  .card{border:1px solid var(--line);border-radius:14px;background:#0c0e12;padding:22px 24px}
+  .favs{display:flex;align-items:flex-end;gap:30px}
+  .favs figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:8px}
+  .favs figcaption{font-size:11px;color:var(--ink3)}
+  .favs.light{background:#f4f6fb;border-radius:10px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+
+  /* sidebar lockup */
+  .sidebar{width:260px;background:#0e1116;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .sb-head{height:56px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line)}
+  .sb-head .wm{font-family:'Space Grotesk';font-weight:600;font-size:16px;letter-spacing:-.01em}
+  .sb-item{display:flex;align-items:center;gap:12px;padding:9px 16px;color:var(--ink2);font-size:14px;font-weight:500}
+  .sb-item.active{color:#95bdff}
+  .dot{width:18px;height:18px;border-radius:5px;background:#1b2230}
+
+  /* header lockup */
+  .hdr{display:flex;align-items:center;gap:10px;height:64px;padding:0 22px;border:1px solid var(--line);border-radius:12px;background:rgba(17,20,24,.7)}
+  .hdr .wm{font-family:'Space Grotesk';font-weight:600;font-size:16px;letter-spacing:-.01em}
+  .hdr .nav{display:flex;gap:22px;margin-left:26px;color:var(--ink2);font-size:13px;font-weight:500}
+  .hdr .cta{margin-left:auto;background:var(--accent);color:#fff;font-weight:600;font-size:13px;padding:8px 14px;border-radius:8px}
+
+  /* auth lockup */
+  .auth{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#06070a;padding:34px;min-height:230px}
+  .auth .glow{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 60% 60% at 50% 0%, rgba(38,95,224,.2), transparent 70%),radial-gradient(ellipse 50% 40% at 50% 100%, rgba(6,182,212,.12), transparent 70%)}
+  .auth .inner{position:relative;display:flex;flex-direction:column;align-items:center;gap:16px}
+  .auth .brand{display:flex;align-items:center;gap:10px;font-family:'Space Grotesk';font-weight:700;font-size:20px}
+  .auth .box{width:300px;background:#111418;border:1px solid var(--line);border-radius:12px;padding:20px}
+  .auth .box .t{font-family:'Space Grotesk';font-weight:700;font-size:20px;margin-bottom:6px}
+  .auth .box .f{height:38px;background:#171b21;border:1px solid var(--line);border-radius:8px;margin-top:10px}
+
+  /* OG card */
+  .og{width:600px;height:315px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+      background:linear-gradient(135deg,#070a14 0%,#0f1a3a 55%,#1d3a86 100%);color:#fff;
+      padding:40px;display:flex;flex-direction:column;justify-content:space-between;font-family:system-ui,sans-serif}
+  .og .brand{display:flex;align-items:center;gap:12px}
+  .og .tile{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#3b74f5,#1c4bb4)}
+  .og .wm{font-size:21px;font-weight:600;letter-spacing:-.02em}
+  .og .hl{font-size:40px;font-weight:700;line-height:1.05;letter-spacing:-.025em;max-width:520px}
+  .og .pill{font-size:12px;padding:6px 12px;border-radius:999px;border:1px solid rgba(38,95,224,.55);background:rgba(38,95,224,.2);align-self:flex-start}
+
+  .mark{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Vewport logo — applied</h1>
+  <p class="sub">The chosen mark (“Aperture, no ticks”) shown in its real product contexts, rendering the actual committed asset files and the real lockup markup.</p>
+
+  <h2>Favicon files (rendered from the actual .svg on disk)</h2>
+  <div class="card favs">
+    <figure><img src="../../apps/web/src/app/icon.svg" width="16" height="16" alt=""><figcaption>web 16</figcaption></figure>
+    <figure><img src="../../apps/web/src/app/icon.svg" width="32" height="32" alt=""><figcaption>web 32</figcaption></figure>
+    <figure><img src="../../apps/web/src/app/icon.svg" width="48" height="48" alt=""><figcaption>web 48</figcaption></figure>
+    <figure><img src="../../apps/marketing/src/app/icon.svg" width="64" height="64" alt=""><figcaption>marketing 64</figcaption></figure>
+    <figure><img src="../../apps/player/public/favicon.svg" width="64" height="64" alt=""><figcaption>player 64</figcaption></figure>
+    <figure><img src="../../apps/marketing/src/app/apple-icon.svg" width="96" height="96" style="border-radius:21px" alt=""><figcaption>apple 96 (iOS-masked)</figcaption></figure>
+  </div>
+
+  <h2>Dashboard sidebar &amp; marketing header</h2>
+  <div class="grid2">
+    <div class="sidebar">
+      <div class="sb-head"><svg class="mark" width="32" height="32" viewBox="0 0 48 48"><use href="#m"/></svg><span class="wm">Vewport</span></div>
+      <div class="sb-item active"><span class="dot" style="background:#1f3a86"></span>Dashboard</div>
+      <div class="sb-item"><span class="dot"></span>Media</div>
+      <div class="sb-item"><span class="dot"></span>Designs</div>
+      <div class="sb-item"><span class="dot"></span>Screens</div>
+    </div>
+    <div>
+      <div class="hdr">
+        <svg class="mark" width="32" height="32" viewBox="0 0 48 48"><use href="#m"/></svg>
+        <span class="wm">Vewport</span>
+        <span class="nav"><span>Features</span><span>Pricing</span><span>Customers</span></span>
+        <span class="cta">Get started</span>
+      </div>
+      <div style="height:18px"></div>
+      <div class="auth">
+        <div class="glow"></div>
+        <div class="inner">
+          <div class="brand"><svg class="mark" width="32" height="32" viewBox="0 0 48 48"><use href="#m"/></svg>Vewport</div>
+          <div class="box"><div class="t">Welcome back</div><div style="color:var(--ink2);font-size:12px">Sign in to your workspace</div><div class="f"></div><div class="f"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2>Social share card (Open Graph)</h2>
+  <div class="og">
+    <div class="brand">
+      <div class="tile"><svg width="27" height="27" viewBox="0 0 48 48"><path d="M14 17 24 33 34 17" fill="none" stroke="#fff" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="wm">Vewport</div>
+    </div>
+    <div class="hl">Digital signage that runs itself.</div>
+    <div class="pill">vewport.com</div>
+  </div>
+</div>
+
+<!-- shared inline mark (matches the React component + .svg files) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b74f5"/><stop offset="1" stop-color="#1c4bb4"/></linearGradient>
+  <symbol id="m" viewBox="0 0 48 48">
+    <rect width="48" height="48" rx="12" fill="url(#g)"/>
+    <path d="M14 17 24 33 34 17" fill="none" stroke="#fff" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+</defs></svg>
+</body>
+</html>

@@ -1,0 +1,32 @@
+# Prettier ignore — keep formatting deterministic and off generated / vendored
+# / locale content. See docs/IGNORE_AND_TOOLING.md.
+
+# Dependencies & build output
+node_modules/
+**/dist/
+**/.next/
+**/.turbo/
+**/out/
+**/coverage/
+**/build/
+
+# Lockfiles & generated manifests
+pnpm-lock.yaml
+*.min.*
+*.tsbuildinfo
+
+# Generated content — owned by their generators, not by hand:
+#  - the in-app help bundle is synced from docs/USER-GUIDE/ (make docs-sync)
+#  - the marketing site mirrors the guides per-locale
+apps/web/src/content/user-guide/
+apps/marketing/src/content/user-guide/
+
+# Translation catalogs — managed by the i18n tooling (scripts/i18n/*).
+apps/web/messages/
+
+# Test snapshots
+**/__snapshots__/
+
+# Ad-hoc artifacts
+*.png
+*.jpg

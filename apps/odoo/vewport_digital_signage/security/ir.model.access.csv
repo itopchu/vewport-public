@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_vewport_screen_user,vewport.screen.user,model_vewport_screen,base.group_user,1,0,0,0
+access_vewport_screen_admin,vewport.screen.admin,model_vewport_screen,base.group_system,1,1,1,1

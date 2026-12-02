@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Root application menu, sibling of Sales / Inventory / etc. -->
+    <menuitem id="menu_vewport_root"
+              name="Digital Signage"
+              sequence="95"/>
+
+    <!-- Screens (child of the root menu, first entry). -->
+    <menuitem id="menu_vewport_screens"
+              name="Screens"
+              parent="menu_vewport_root"
+              action="vewport_screen_action"
+              sequence="10"/>
+
+    <!-- Configuration submenu: currently only General Settings. -->
+    <menuitem id="menu_vewport_configuration"
+              name="Configuration"
+              parent="menu_vewport_root"
+              sequence="100"/>
+
+    <menuitem id="menu_vewport_settings"
+              name="Settings"
+              parent="menu_vewport_configuration"
+              action="base_setup.action_general_configuration"
+              sequence="10"/>
+</odoo>

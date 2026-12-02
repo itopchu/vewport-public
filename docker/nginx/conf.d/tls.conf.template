@@ -1,0 +1,160 @@
+# ============================================================
+# Vewport Nginx — TLS termination template
+# ============================================================
+# This file is a template. The nginx container entrypoint must
+# substitute the validated DOMAIN, API_SERVER_HOST, API_HTTPS_AUTHORITY
+# and API_HTTP_HOST_PATTERN before nginx starts (see entrypoint.sh).
+# DOMAIN retains the operator's certificate-directory name.
+#
+# Certificates are obtained via ./docker/nginx/letsencrypt.sh and
+# mounted into the container at /etc/letsencrypt via the
+# project-scoped `letsencrypt_certs` volume.
+# ============================================================
+
+# HTTP -> HTTPS redirect. The ACME HTTP-01 challenge path is left
+# open so `certbot renew` works without stopping nginx (certbot
+# writes files to /var/www/certbot/.well-known/acme-challenge/).
+server {
+    listen 80;
+    server_name ${DOMAIN};
+
+    # The parsed request-line authority and raw Host must both name this API.
+    # Redirect only to the configured authority, including a custom TLS port.
+    if ($host != "${API_SERVER_HOST}") { return 421; }
+    if ($http_host !~* "${API_HTTP_HOST_PATTERN}") { return 421; }
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://${API_HTTPS_AUTHORITY}$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    server_name ${DOMAIN};
+
+    # This is also the default TLS server. Unknown request authorities must
+    # not fall through to an API route selected by a different TLS origin.
+    if ($host != "${API_SERVER_HOST}") { return 421; }
+
+    ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+
+    include /etc/nginx/snippets/tls-options.conf;
+
+    # HSTS — one year, include subdomains. Don't enable preload until
+    # the operator has verified the domain is HTTPS-only.
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options    nosniff                              always;
+    add_header Referrer-Policy           no-referrer-when-downgrade           always;
+
+    # === Locations mirror api.conf (keep in sync) ==============
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # Native client paths; the legacy /api/ aliases remain available.
+    location /socket.io/ {
+        proxy_pass http://sc_api/socket.io/;
+
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+
+        proxy_set_header Host              $host;
+        # The shared rate zone uses the connection/explicit real_ip policy.
+        # Strip an unverified CF identity before forwarding to the API.
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header CF-Connecting-IP  "";
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host  $host;
+
+        proxy_buffering off;
+        proxy_read_timeout 86400s;
+        proxy_send_timeout 86400s;
+    }
+
+    location /v1/ {
+        limit_req zone=sc_api_rl burst=200 nodelay;
+        limit_req_status 429;
+
+        proxy_pass http://sc_api;
+
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header CF-Connecting-IP  "";
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host  $host;
+
+        client_max_body_size 256m;
+        proxy_request_buffering off;
+
+        proxy_read_timeout 60s;
+        proxy_send_timeout 60s;
+    }
+
+    location /api/socket.io/ {
+        proxy_pass http://sc_api/socket.io/;
+
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+
+        proxy_set_header Host              $host;
+        # The shared rate zone uses the connection/explicit real_ip policy.
+        # Strip an unverified CF identity before forwarding to the API.
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header CF-Connecting-IP  "";
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host  $host;
+
+        proxy_buffering off;
+        proxy_read_timeout 86400s;
+        proxy_send_timeout 86400s;
+    }
+
+    location /api/ {
+        limit_req zone=sc_api_rl burst=200 nodelay;
+        limit_req_status 429;
+
+        proxy_pass http://sc_api/;
+
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header CF-Connecting-IP  "";
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host  $host;
+
+        client_max_body_size 256m;
+        proxy_request_buffering off;
+
+        proxy_read_timeout 60s;
+        proxy_send_timeout 60s;
+    }
+
+    location /uploads/ {
+        proxy_pass http://sc_api/uploads/;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        add_header Cache-Control "public, max-age=86400" always;
+    }
+
+    # Dashboard + player SPA are served by the web/player containers
+    # on the same network; the operator can add additional upstreams
+    # and `location /` blocks here if nginx is fronting those too.
+}

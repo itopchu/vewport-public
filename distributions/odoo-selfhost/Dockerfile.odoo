@@ -1,0 +1,41 @@
+# syntax=docker/dockerfile:1.7
+# ============================================================
+# Vewport × Odoo 19 CE — addon-baked image
+#
+# Bakes apps/odoo/vewport_digital_signage/ into the standard
+# odoo:19 image so a fresh `docker compose up` initializes a working
+# Odoo with the Vewport module pre-installed (no manual addon
+# install step required).
+#
+# Build context MUST be the repo root. The compose file at
+# distributions/odoo-selfhost/docker-compose.yml uses
+# `context: ../../` so plain `docker compose build` works.
+# ============================================================
+FROM odoo:19
+
+# Switch to root so we can drop the addon into the system addons path.
+USER root
+
+# Copy the addon. The official odoo image expects extra addons under
+# /mnt/extra-addons/ (already on the addons_path in the default config).
+COPY --chown=odoo:odoo apps/odoo/vewport_digital_signage \
+     /mnt/extra-addons/vewport_digital_signage
+
+# The addon's __manifest__.py declares deps on `base`, `web`, `mail`
+# (all stock); no Python pip installs needed at this stage. If a future
+# version of the addon adds Python deps, install them here:
+#   RUN pip3 install --no-cache-dir requests==2.32.3
+# (uncomment + pin versions before adding to keep image reproducible.)
+
+# Bake a minimal odoo.conf so the longpoll worker starts and the addon
+# init flag tells Odoo to install our module on the first DB init.
+# Operators can still override at runtime by mounting a custom
+# /etc/odoo/odoo.conf — this layer just provides sensible defaults.
+COPY --chown=odoo:odoo distributions/odoo-selfhost/odoo.conf /etc/odoo/odoo.conf
+
+USER odoo
+
+# Initialize the Vewport module on first boot. Odoo's --init flag
+# is idempotent (no-op once the module is installed) so it stays in the
+# CMD safely.
+CMD ["odoo", "--config=/etc/odoo/odoo.conf", "--init=vewport_digital_signage"]

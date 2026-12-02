@@ -1,0 +1,10 @@
+/* Editor-only styles for the Vewport Player block. */
+.vewport-player-placeholder {
+	padding: 24px;
+	text-align: center;
+	background: #f6f7f7;
+	border: 1px dashed #c3c4c7;
+	border-radius: 4px;
+	color: #3c434a;
+	font-size: 14px;
+}
